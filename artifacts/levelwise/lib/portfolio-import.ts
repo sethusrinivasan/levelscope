@@ -119,7 +119,9 @@ export function parsePortfolioCsv(input: string): ImportPreview {
         (quantity * price === 0 && price > 0) || (prior && shares === prior.shares)) {
       throw new Error(`Line ${row.line}: purchase totals exceed supported numeric precision.`);
     }
-    const averageCost = invested / shares;
+    // One exported holdings row already contains its average cost. Preserve it
+    // exactly rather than introducing a multiply/divide floating-point drift.
+    const averageCost = prior ? invested / shares : price;
     try { validateHolding({ shares, averageCost, currency: 'USD' }); }
     catch { throw new Error(`Line ${row.line}: purchase totals exceed supported numeric limits.`); }
     positions.set(symbol, {

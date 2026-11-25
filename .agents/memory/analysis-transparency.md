@@ -3,11 +3,11 @@ name: Analysis transparency
 description: Product intent and interpretation boundaries for Levelwise stock analysis
 ---
 
-The user is specifically interested in support/resistance, confluence, and price points, and explicitly wants the math explained.
+The user is specifically interested in support/resistance, level weights, and price points, and explicitly wants the math explained. Use "Weight" instead of the technical term "confluence" in the app.
 
-**Why:** The app should make its independent calculation method auditable rather than imply reproduction of proprietary formulas.
+**Why:** The user requested the plainer label "Weight" and corresponding explanations. The app should make its independent calculation method auditable rather than imply reproduction of proprietary formulas.
 
-**How to apply:** Keep explanations aligned with actual calculations. Describe confluence as the number of distinct method families, not a probability or investment recommendation. Clearly distinguish completed daily close data from real-time quotes.
+**How to apply:** Keep explanations aligned with actual calculations. Weight counts distinct contributing method families, each contributing one point (1–4); it is not a probability or investment recommendation and does not weight the zone's arithmetic-mean price. Clearly distinguish completed daily close data from real-time quotes.
 
 Credit Yahoo Finance in the app for the data. Do not mention reference or inspiration sites anywhere in the app.
 
@@ -25,4 +25,4 @@ Calculated stock details must be cached and reused; only an explicit Refresh sho
 
 **Why:** The user explicitly requested refresh-only updates instead of automatic recalculation.
 
-**How to apply:** Preserve cached results across app restarts, navigation, focus and reconnects. The initial calculation for an uncached ticker is allowed. Show the original calculation timestamp, never a cache-read timestamp. Staleness is currently labeled after 24 hours because the feed uses daily bars; the label must not itself trigger fetching.
+**How to apply:** Preserve cached results across app restarts, navigation, focus and reconnects. The initial calculation for an uncached ticker is allowed. Show the original calculation timestamp, never a cache-read timestamp. Staleness is currently labeled after 24 hours because the feed uses daily bars; the label must not itself trigger fetching. Terminology changes must also update visible older cached explanations without requiring a market-data refresh.

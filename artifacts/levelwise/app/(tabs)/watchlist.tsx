@@ -29,7 +29,7 @@ export default function WatchlistScreen() {
   };
   return (
     <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: c.background }} keyboardShouldPersistTaps="handled" bottomOffset={24}
-      contentContainerStyle={{ paddingTop: Platform.OS === 'web' ? 67 : insets.top + 8, paddingBottom: Platform.OS === 'web' ? 118 : insets.bottom + 96, paddingHorizontal: 18, gap: 16 }}>
+      contentContainerStyle={{ paddingTop: Platform.OS === 'web' ? 67 : insets.top + 8, paddingBottom: Platform.OS === 'web' ? 118 : insets.bottom + 96, paddingLeft: 18 + insets.left, paddingRight: 18 + insets.right, gap: 16 }}>
       <View>
         <Eyebrow>Saved on this device</Eyebrow>
         <Text style={{ fontFamily: F.b, fontSize: 30, letterSpacing: -1, color: c.foreground, marginTop: 4 }}>Watchlist</Text>
@@ -39,7 +39,7 @@ export default function WatchlistScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: c.input, backgroundColor: c.card, borderRadius: 14, paddingLeft: 14, paddingRight: 6 }}>
           <Feather name="plus" size={16} color={c.mutedForeground} />
           <TextInput testID="watchlist-input" accessibilityLabel="Ticker to add" value={draft} onChangeText={(t) => { setDraft(t.toUpperCase()); setMsg(null); }} onSubmitEditing={() => { void submit(); }}
-            placeholder="Add a Yahoo symbol" placeholderTextColor={c.mutedForeground} autoCapitalize="characters" autoCorrect={false} returnKeyType="done"
+            placeholder="Add a stock ticker" placeholderTextColor={c.mutedForeground} autoCapitalize="characters" autoCorrect={false} returnKeyType="done"
             style={{ flex: 1, fontFamily: F.s, fontSize: 16, color: c.foreground, paddingVertical: 12 }} />
           <Pressable testID="watchlist-add" accessibilityRole="button" disabled={adding || !ready} onPress={() => { void submit(); }}
             style={({ pressed }) => ({ backgroundColor: c.ink, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, opacity: pressed || adding ? 0.7 : 1 })}>

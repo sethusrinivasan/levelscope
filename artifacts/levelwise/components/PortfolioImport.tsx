@@ -11,6 +11,8 @@ import { Card, Eyebrow, F, fmt, tap } from '@/components/ui';
 import { parsePortfolioCsv, SAMPLE_PORTFOLIO_CSV } from '@/lib/portfolio-import';
 import type { ImportedPosition } from '@/lib/portfolio-import';
 import { MAX_CSV_BYTES, pickPortfolioFile } from '@/lib/pick-portfolio-file';
+import { buildPortfolioCsv, localSnapshotDate } from '@/lib/portfolio-export';
+import { savePortfolioFile } from '@/lib/save-portfolio-file';
 
 type Row = ImportedPosition & { currency: string; existing: Holding | null };
 type Preview = { source: string; rowCount: number; rows: Row[] };
@@ -24,7 +26,7 @@ function errText(e: unknown) {
 export function PortfolioImport() {
   const c = useColors();
   const client = useQueryClient();
-  const { holdings, importHoldings, ready } = useApp();
+  const { holdings, watchlist, importHoldings, ready } = useApp();
   const revision = useRef(0);
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState(false);
@@ -35,6 +37,28 @@ export function PortfolioImport() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [pending, setPending] = useState<{ text: string; source: string } | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const heldCount = Object.keys(holdings).length;
+
+  const exportFile = async () => {
+    if (exporting || busy || !ready) return;
+    tap(); setExporting(true); setExportResult(null);
+    try {
+      const now = new Date();
+      const date = localSnapshotDate(now);
+      const csv = buildPortfolioCsv(holdings, watchlist, date);
+      const filename = `levelwise-portfolio-${date}-${now.getTime()}.csv`;
+      const destination = await savePortfolioFile(csv, filename);
+      setExportResult({ ok: true, text: destination === 'download'
+        ? `CSV download started: ${filename}`
+        : 'CSV snapshot created. Use your phone’s save/share options to keep a copy outside the app.' });
+    } catch (e) {
+      setExportResult({ ok: false, text: `Could not export CSV: ${errText(e)} Your portfolio is unchanged.` });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const build = async (csv: string, source: string) => {
     const generation = ++revision.current;
@@ -102,21 +126,39 @@ export function PortfolioImport() {
 
   return (
     <Card style={{ gap: 12 }}>
-      <Pressable testID="import-toggle" accessibilityRole="button" accessibilityLabel="Import portfolio" accessibilityState={{ expanded: open }} onPress={() => { tap(); setOpen(!open); }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Eyebrow>Import portfolio</Eyebrow>
-          <Text style={{ fontFamily: F.r, fontSize: 12.5, color: c.mutedForeground, marginTop: 3 }}>CSV UTF-8 purchase history. Read on this device, never uploaded.</Text>
-        </View>
-        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.mutedForeground} />
+      <View>
+        <Eyebrow>Portfolio CSV</Eyebrow>
+        <Text style={{ fontFamily: F.r, fontSize: 12.5, color: c.mutedForeground, marginTop: 3 }}>Import purchases or export your recorded holdings.</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable testID="import-file" accessibilityRole="button" accessibilityLabel="Import portfolio CSV" disabled={!!busy || exporting || !ready}
+          onPress={() => { setOpen(true); pickFile(); }}
+          style={({ pressed }) => [s.btn, { flex: 1, backgroundColor: c.ink, opacity: pressed || busy || exporting || !ready ? 0.6 : 1 }]}>
+          <Feather name="upload" size={15} color={c.primaryForeground} />
+          <Text style={{ fontFamily: F.s, fontSize: 14, color: c.primaryForeground }}>Import</Text>
+        </Pressable>
+        <Pressable testID="export-portfolio" accessibilityRole="button" accessibilityLabel="Export portfolio CSV" disabled={!ready || !heldCount || !!busy || exporting}
+          onPress={() => { void exportFile(); }}
+          style={({ pressed }) => [s.btn, { flex: 1, backgroundColor: c.secondary, opacity: pressed || !ready || !heldCount || busy || exporting ? 0.6 : 1 }]}>
+          {exporting ? <ActivityIndicator size="small" color={c.foreground} /> : <Feather name="download" size={15} color={c.foreground} />}
+          <Text style={{ fontFamily: F.s, fontSize: 14, color: c.foreground }}>Export</Text>
+        </Pressable>
+      </View>
+      <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 17, color: c.mutedForeground }}>
+        {heldCount ? 'Exports one row per held stock. Date is the export date; PurchasePrice is the average cost in the stock’s quote currency. Original trades and watchlist-only tickers are not exported.'
+          : 'Record shares and an average purchase price to enable Export. CSV files are processed on this device.'}
+      </Text>
+      {exportResult && <Text testID="export-result" accessibilityRole={exportResult.ok ? undefined : 'alert'} style={{ fontFamily: F.m, fontSize: 12, lineHeight: 18, color: exportResult.ok ? c.support : c.resistance }}>
+        {exportResult.text}
+      </Text>}
+      <Pressable testID="import-toggle" accessibilityRole="button" accessibilityLabel="Paste CSV or view import format" accessibilityState={{ expanded: open }}
+        onPress={() => { tap(); setOpen(!open); setPaste(true); }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
+        <Text style={{ fontFamily: F.s, fontSize: 12.5, color: c.primary }}>Paste CSV or view import format</Text>
+        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.primary} />
       </Pressable>
       {open && (
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable testID="import-file" accessibilityRole="button" disabled={!!busy || !ready} onPress={pickFile}
-              style={({ pressed }) => [s.btn, { flex: 1, backgroundColor: c.ink, opacity: pressed || busy ? 0.7 : 1 }]}>
-              <Feather name="file-text" size={14} color={c.primaryForeground} />
-              <Text style={{ fontFamily: F.s, fontSize: 13, color: c.primaryForeground }}>Choose CSV file</Text>
-            </Pressable>
             <Pressable testID="import-paste-toggle" accessibilityRole="button" onPress={() => { tap(); setPaste(!paste); }}
               style={({ pressed }) => [s.btn, { paddingHorizontal: 14, backgroundColor: c.secondary, opacity: pressed ? 0.7 : 1 }]}>
               <Feather name="clipboard" size={14} color={c.foreground} />

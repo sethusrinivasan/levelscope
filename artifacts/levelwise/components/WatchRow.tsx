@@ -37,7 +37,7 @@ export function WatchRow({ symbol, index, count }: { symbol: string; index: numb
           <Arrow testID={`move-up-${symbol}`} icon="chevron-up" label={`Move ${symbol} up`} disabled={index === 0 || busy} onPress={() => { tap(); void move(symbol, -1); }} />
           <Arrow testID={`move-down-${symbol}`} icon="chevron-down" label={`Move ${symbol} down`} disabled={index === count - 1 || busy} onPress={() => { tap(); void move(symbol, 1); }} />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontFamily: F.b, fontSize: 17, color: c.foreground }}>{symbol}</Text>
           <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground }}>{d?.name ?? (q.isError ? 'Feed unavailable' : 'Loading daily data')}</Text>
         </View>
@@ -71,7 +71,7 @@ export function WatchRow({ symbol, index, count }: { symbol: string; index: numb
             const tone = signTone(pos.pl);
             const col = tone === 'up' ? c.support : tone === 'down' ? c.resistance : c.mutedForeground;
             return (<>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
                 <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground }}>Invested {fmt(pos.invested)} · Value {fmt(pos.value)}</Text>
                 <Text testID={`position-pl-${symbol}`} style={{ fontFamily: F.b, fontSize: 13, color: col, fontVariant: ['tabular-nums'] }}>
                   {signed(pos.pl)} ({pos.pct === null ? 'N/A' : `${signed(pos.pct)}%`})
@@ -137,9 +137,9 @@ function Btn({ label, onPress, testID, icon, primary, danger, disabled }: { labe
 function Mini({ label, v, conf, col, bg, d = 2 }: { label: string; v?: number; conf?: number; col: string; bg: string; d?: number }) {
   const c = useColors();
   return (
-    <View style={{ flex: 1, backgroundColor: bg, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7 }}>
+    <View style={{ flex: 1, minWidth: 0, backgroundColor: bg, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7 }}>
       <Text style={{ fontFamily: F.s, fontSize: 10, color: col, letterSpacing: 0.5, textTransform: 'uppercase' }}>{label}</Text>
-      <Text style={{ fontFamily: F.b, fontSize: 13.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(v, d)}{conf ? <Text style={{ fontFamily: F.m, fontSize: 10.5, color: c.mutedForeground }}>  c{conf}</Text> : null}</Text>
+      <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: F.b, fontSize: 13.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(v, d)}{conf ? <Text style={{ fontFamily: F.m, fontSize: 10.5, color: c.mutedForeground }}>  W {conf}/4</Text> : null}</Text>
     </View>
   );
 }

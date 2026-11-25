@@ -82,7 +82,7 @@ export default function AnalyzeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
-        contentContainerStyle={{ paddingTop: topPad, paddingBottom: bottomPad, paddingHorizontal: 18, gap: 18 }}
+        contentContainerStyle={{ paddingTop: topPad, paddingBottom: bottomPad, paddingLeft: 18 + insets.left, paddingRight: 18 + insets.right, gap: 18 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refresh.isPending} onRefresh={() => { void reload(); }} tintColor={c.primary} />}
       >
@@ -195,8 +195,8 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
       <FadeIn>
         <Eyebrow>{data.exchange} · {data.currency} · daily close {data.asOf}</Eyebrow>
         <Text style={{ fontFamily: F.b, fontSize: 26, letterSpacing: -0.7, color: c.foreground, marginTop: 6 }} numberOfLines={2}>{data.name}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 6 }}>
-          <Text style={{ fontFamily: F.b, fontSize: 38, letterSpacing: -1.4, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.b, fontSize: 38, letterSpacing: -1.4, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
           <Text style={{ fontFamily: F.s, fontSize: 15, color: up ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
             {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
           </Text>
@@ -225,7 +225,7 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
       {sel && selected !== null && <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={selected} />}
 
       <FadeIn delay={200}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
           <Text style={styles.h2(c.foreground)}>Price ladder</Text>
           <Text style={{ fontFamily: F.m, fontSize: 12, color: c.mutedForeground }}>{data.levels.length} points · Tap to inspect</Text>
         </View>
@@ -251,12 +251,12 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
 function NearestTile({ label, item, color, soft, onPress }: { label: string; item: { l: PriceLevel; i: number } | null; color: string; soft: string; onPress: (i: number) => void }) {
   const c = useColors();
   return (
-    <Pressable disabled={!item} onPress={() => item && onPress(item.i)} style={({ pressed }) => ({ flex: 1, backgroundColor: soft, borderRadius: c.radius, padding: 14, opacity: pressed ? 0.8 : 1, borderLeftWidth: 3, borderLeftColor: color })}>
-      <Text style={{ fontFamily: F.s, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color }}>{label}</Text>
+    <Pressable disabled={!item} onPress={() => item && onPress(item.i)} style={({ pressed }) => ({ flex: 1, minWidth: 0, backgroundColor: soft, borderRadius: c.radius, padding: 14, opacity: pressed ? 0.8 : 1, borderLeftWidth: 3, borderLeftColor: color })}>
+      <Text style={{ fontFamily: F.s, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color }} numberOfLines={2}>{label}</Text>
       {item ? (
         <>
           <Text style={{ fontFamily: F.b, fontSize: 22, color: c.foreground, marginTop: 4, fontVariant: ['tabular-nums'] }}>{fmt(item.l.price)}</Text>
-          <Text style={{ fontFamily: F.m, fontSize: 12, color: c.mutedForeground }}>{fmt(Math.abs(item.l.distancePercent))}% away · conf {item.l.confluence}/4</Text>
+          <Text style={{ fontFamily: F.m, fontSize: 12, color: c.mutedForeground }}>{fmt(Math.abs(item.l.distancePercent))}% away · Weight {item.l.confluence}/4</Text>
         </>
       ) : (
         <Text style={{ fontFamily: F.r, fontSize: 13, color: c.mutedForeground, marginTop: 6 }}>No nearby zone found</Text>
@@ -284,7 +284,7 @@ function Inspector({ level, tolerance, price, onClose }: { level: PriceLevel; to
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={[styles.stat, { backgroundColor: c.secondary }]}>
-            <Text style={styles.statLabel(c.mutedForeground)}>Confluence</Text>
+            <Text style={styles.statLabel(c.mutedForeground)}>Weight</Text>
             <Text style={styles.statValue(c.foreground)}>{level.confluence}<Text style={{ fontSize: 14, color: c.mutedForeground }}> / 4</Text></Text>
             <Text style={styles.statNote(c.mutedForeground)}>{families.map(familyName).join(', ')}</Text>
           </View>
@@ -307,7 +307,7 @@ function Inspector({ level, tolerance, price, onClose }: { level: PriceLevel; to
           ))}
         </View>
         <Text style={{ fontFamily: F.r, fontSize: 12, lineHeight: 18, color: c.mutedForeground }}>
-          These candidates sat within {fmt(tolerance)} of each other (the larger of 0.5% of the latest close or half of ATR14), so they were clustered. The level is their arithmetic mean. Confluence counts distinct method families (1–4); it is not a probability. Touches are counted separately.
+          These candidates sat within {fmt(tolerance)} of each other (the larger of 0.5% of the latest close or half of ATR14), so they were clustered. The level is their arithmetic mean. Weight counts supporting method families (1–4): swing, pivot, Fibonacci and EMA each add 1 at most, so three EMAs count once and repeated swing points count once. It is not a probability, percent confidence or recommendation, and it does not weight the level price. Touches are counted separately.
         </Text>
       </Card>
     </FadeIn>
@@ -338,7 +338,7 @@ function Indicators({ data }: { data: StockAnalysis }) {
       </Card>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {items.map((i) => (
-          <View key={i.k} style={{ width: '48.3%', backgroundColor: c.card, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 12 }}>
+          <View key={i.k} style={{ flexGrow: 1, flexBasis: '46%', minWidth: 140, backgroundColor: c.card, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i.col }} />
               <Text style={{ fontFamily: F.s, fontSize: 11.5, color: c.mutedForeground }}>{i.k}</Text>

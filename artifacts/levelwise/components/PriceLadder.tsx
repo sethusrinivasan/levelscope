@@ -42,15 +42,18 @@ export function PriceLadder({ data, selected, onSelect }: { data: StockAnalysis;
     const col = l.kind === 'support' ? c.support : c.resistance;
     const on = selected === i;
     return (
-      <Pressable testID={`level-${i}`} accessibilityRole="button" accessibilityLabel={`${l.kind} at ${fmt(l.price)}, inspect`} onPress={() => onSelect(i)}
+      <Pressable testID={`level-${i}`} accessibilityRole="button" accessibilityLabel={`${l.kind} at ${fmt(l.price)}, weight ${l.confluence} of 4, inspect`} onPress={() => onSelect(i)}
         style={({ pressed }) => [s.row, { borderColor: c.border, backgroundColor: on ? c.highlightSoft : pressed ? c.muted : 'transparent' }]}>
         <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: on ? c.highlight : col }} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontFamily: F.b, fontSize: 16, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(l.price)}</Text>
           <Text style={{ fontFamily: F.r, fontSize: 11.5, color: c.mutedForeground }}>{l.evidence.map((e) => e.label).slice(0, 3).join(' · ')}{l.evidence.length > 3 ? ` +${l.evidence.length - 3}` : ''}</Text>
         </View>
-        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-          <Dots n={l.confluence} color={col} />
+        <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontFamily: F.s, fontSize: 11, color: c.foreground }}>W {l.confluence}/4</Text>
+            <Dots n={l.confluence} color={col} />
+          </View>
           <Text style={{ fontFamily: F.m, fontSize: 11, color: c.mutedForeground, fontVariant: ['tabular-nums'] }}>{l.touches} touches · {l.distancePercent > 0 ? '+' : ''}{fmt(l.distancePercent)}%</Text>
         </View>
       </Pressable>

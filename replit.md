@@ -1,6 +1,6 @@
 # Levelwise
 
-Levelwise is an iPhone and Android stock-research app focused on support/resistance zones, confluence, and transparent calculation explanations using Yahoo's public daily feed.
+Levelwise is an iPhone and Android stock-research app focused on support/resistance zones, level weights, and transparent calculation explanations using Yahoo's public daily feed.
 
 ## Run & Operate
 
@@ -35,8 +35,10 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 ## Product
 
 - Analyze stocks with Yahoo Finance daily candles, transparent indicators, and a nearest-10-per-side support/resistance ladder.
+- Support portrait and landscape, following device orientation automatically when the device permits rotation.
 - Keep an ordered watchlist with fractional share quantities and average purchase prices, saved on the device.
 - Import UTF-8 purchase CSVs (`Date,StockTicker,Quantity,PurchasePrice`) from a file or pasted text. Preview grouped shares and quantity-weighted purchase prices before atomically replacing included holdings; unrelated holdings stay unchanged.
+- Export recorded holdings as import-compatible CSV snapshots, downloading on web or saving/sharing on phones. Export dates are snapshot dates and purchase prices are average costs, not reconstructed original trades.
 - View invested amount, portfolio valuation and unrealized gain/loss grouped by quote currency. Market quote timestamps and daily-close fallbacks are explicit; no currency conversion is implied.
 - Calculated analysis remains cached across restarts and changes only on explicit refresh. Labels show age and mark cached results stale after 24 hours.
 
