@@ -1,0 +1,102 @@
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useColors } from '@/hooks/useColors';
+
+export const F = {
+  r: 'Inter_400Regular',
+  m: 'Inter_500Medium',
+  s: 'Inter_600SemiBold',
+  b: 'Inter_700Bold',
+};
+
+export function tap() {
+  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+}
+
+export function fmt(n: number | undefined | null, d = 2) {
+  if (n === undefined || n === null || !Number.isFinite(n)) return '—';
+  return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+export function Eyebrow({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
+  const c = useColors();
+  return <Text style={[{ fontFamily: F.s, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: c.mutedForeground }, style]}>{children}</Text>;
+}
+
+export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[] }) {
+  const c = useColors();
+  return (
+    <View style={[{ backgroundColor: c.card, borderRadius: c.radius, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16 }, style as ViewStyle]}>
+      {children}
+    </View>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange, testID }: { options: readonly T[]; value: T; onChange: (v: T) => void; testID?: string }) {
+  const c = useColors();
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', backgroundColor: c.secondary, borderRadius: 10, padding: 3 }}>
+      {options.map((o) => {
+        const on = o === value;
+        return (
+          <Pressable key={o} onPress={() => { tap(); onChange(o); }} style={{ flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: 'center', backgroundColor: on ? c.card : 'transparent' }}>
+            <Text style={{ fontFamily: on ? F.b : F.m, fontSize: 12.5, color: on ? c.foreground : c.mutedForeground }}>{o}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Pulse({ style }: { style: ViewStyle }) {
+  const c = useColors();
+  const v = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 750, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0.45, duration: 750, useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  return <Animated.View style={[{ backgroundColor: c.muted, borderRadius: 8, opacity: v }, style]} />;
+}
+
+export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: ViewStyle }) {
+  const o = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(o, { toValue: 1, duration: 380, delay, useNativeDriver: true }).start();
+  }, [o, delay]);
+  const ty = o.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
+  return <Animated.View style={[{ opacity: o, transform: [{ translateY: ty }] }, style]}>{children}</Animated.View>;
+}
+
+export function ErrorPanel({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
+  const c = useColors();
+  return (
+    <Card style={{ alignItems: 'flex-start', gap: 10, borderColor: c.resistance }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Feather name="wifi-off" size={16} color={c.resistance} />
+        <Text style={{ fontFamily: F.b, fontSize: 16, color: c.foreground }}>{title}</Text>
+      </View>
+      <Text style={{ fontFamily: F.r, fontSize: 14, lineHeight: 20, color: c.mutedForeground }}>{message}</Text>
+      <Pressable testID="retry-button" onPress={() => { tap(); onRetry(); }} style={({ pressed }) => ({ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: c.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: pressed ? 0.8 : 1 })}>
+        <Feather name="refresh-cw" size={14} color={c.primaryForeground} />
+        <Text style={{ fontFamily: F.s, color: c.primaryForeground, fontSize: 14 }}>Try again</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+export function Disclaimer() {
+  const c = useColors();
+  return (
+    <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 14, gap: 6 }}>
+      <Text style={{ fontFamily: F.r, fontSize: 12, lineHeight: 18, color: c.mutedForeground }}>
+        Market data provided by Yahoo Finance. Prices are daily candles and may be delayed; this is not a live quote. Levelwise calculates technical indicators using its own transparent methodology. Educational information only, not financial advice.
+      </Text>
+    </View>
+  );
+}

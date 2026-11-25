@@ -1,0 +1,120 @@
+export interface Candle {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+interface Evidence {
+  method: string;
+  label: string;
+  price: number;
+}
+
+function ema(values: number[], period: number): number {
+  let value = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  const alpha = 2 / (period + 1);
+  for (let i = period; i < values.length; i++) value = values[i]! * alpha + value * (1 - alpha);
+  return value;
+}
+
+function wilder(values: number[], period = 14): number {
+  let value = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  for (let i = period; i < values.length; i++) value = (value * (period - 1) + values[i]!) / period;
+  return value;
+}
+
+export function analyze(candles: Candle[]) {
+  if (candles.length < 200) throw new Error("At least 200 valid daily bars are required for this analysis.");
+  const last = candles.at(-1)!;
+  const previous = candles.at(-2)!;
+  const closes = candles.map(c => c.close);
+  const trueRanges = candles.slice(1).map((c, i) =>
+    Math.max(c.high - c.low, Math.abs(c.high - candles[i]!.close), Math.abs(c.low - candles[i]!.close)));
+  const atr14 = wilder(trueRanges);
+  const changes = closes.slice(1).map((c, i) => c - closes[i]!);
+  const gain = wilder(changes.map(c => Math.max(c, 0)));
+  const loss = wilder(changes.map(c => Math.max(-c, 0)));
+  const rsi14 = loss === 0 ? (gain === 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss);
+  const ema20 = ema(closes, 20);
+  const ema50 = ema(closes, 50);
+  const ema200 = ema(closes, 200);
+  const tolerance = Math.max(last.close * 0.005, atr14 * 0.5);
+  const window = candles.slice(-126);
+  const rangeHigh = Math.max(...window.map(c => c.high));
+  const rangeLow = Math.min(...window.map(c => c.low));
+  const pivot = (previous.high + previous.low + previous.close) / 3;
+  const evidence: Evidence[] = [];
+  const add = (method: string, label: string, price: number) => {
+    if (Number.isFinite(price) && price > 0) evidence.push({ method, label, price });
+  };
+  for (let i = 2; i < candles.length - 2; i++) {
+    const c = candles[i]!;
+    const neighbors = [candles[i - 2]!, candles[i - 1]!, candles[i + 1]!, candles[i + 2]!];
+    if (neighbors.every(n => c.high > n.high)) add("swing", `Swing high · ${c.date}`, c.high);
+    if (neighbors.every(n => c.low < n.low)) add("swing", `Swing low · ${c.date}`, c.low);
+  }
+  add("pivot", "Classic pivot P", pivot);
+  add("pivot", "Classic S1", 2 * pivot - previous.high);
+  add("pivot", "Classic S2", pivot - (previous.high - previous.low));
+  add("pivot", "Classic R1", 2 * pivot - previous.low);
+  add("pivot", "Classic R2", pivot + (previous.high - previous.low));
+  for (const ratio of [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]) {
+    add("fibonacci", `Fibonacci ${(ratio * 100).toFixed(1)}%`, rangeHigh - ratio * (rangeHigh - rangeLow));
+  }
+  add("ema", "EMA 20", ema20);
+  add("ema", "EMA 50", ema50);
+  add("ema", "EMA 200", ema200);
+
+  // A cluster cannot span more than tolerance; no single-link chaining.
+  const groups: Evidence[][] = [];
+  for (const item of evidence.sort((a, b) => a.price - b.price)) {
+    const group = groups.at(-1);
+    if (group && item.price - group[0]!.price <= tolerance) group.push(item);
+    else groups.push([item]);
+  }
+  const levels = groups.map(group => {
+    const price = group.reduce((sum, item) => sum + item.price, 0) / group.length;
+    // Touches count daily ranges intersecting the zone, not confidence.
+    const low = Math.min(...group.map(e => e.price));
+    const high = Math.max(...group.map(e => e.price));
+    const touches = window.filter(c => c.low <= high + tolerance / 2 && c.high >= low - tolerance / 2).length;
+    return {
+      price, low, high,
+      kind: price <= last.close ? "support" as const : "resistance" as const,
+      confluence: new Set(group.map(e => e.method)).size,
+      touches,
+      distancePercent: (price / last.close - 1) * 100,
+      evidence: group,
+    };
+  });
+  // Retain every distinct calculated zone; do not truncate to six per side.
+  const nearest = (kind: "support" | "resistance") => levels.filter(l => l.kind === kind)
+    .sort((a, b) => Math.abs(a.distancePercent) - Math.abs(b.distancePercent) || b.confluence - a.confluence);
+  return {
+    tolerance,
+    levels: [...nearest("resistance").reverse(), ...nearest("support")],
+    indicators: {
+      ema20, ema50, ema200, rsi14, atr14, pivot, rangeHigh, rangeLow,
+      trend: last.close > ema20 && ema20 > ema50 && ema50 > ema200 ? "Bullish" :
+        last.close < ema20 && ema20 < ema50 && ema50 < ema200 ? "Bearish" : "Mixed",
+    },
+    methodology: [
+      "Market data provided by Yahoo Finance. Levelwise uses its own reproducible methodology to calculate technical indicators from Yahoo Finance's unadjusted daily OHLC bars; corporate actions can affect historical comparisons.",
+      "Price is the latest available completed daily close, not an intraday quote. Change = latest close − preceding close; change % = 100 × change / preceding close. The current in-progress regular session is excluded when Yahoo supplies its session times.",
+      "Swing candidates use all loaded daily history (two years, extended to five if fewer than 20 zones are found). A high must be strictly above the highs of the two bars on either side; a low must be strictly below the lows of those four bars. The last two bars cannot yet be confirmed swings. Older levels may be less relevant.",
+      "Classic pivots use the daily bar immediately preceding the latest completed bar: P=(H+L+C)/3; S1=2P−H; R1=2P−L; S2=P−(H−L); R2=P+(H−L).",
+      "Fibonacci candidates use the last 126 sessions' highest high H and lowest low L: level(r)=H−r(H−L), r in {0, .236, .382, .5, .618, .786, 1}. This is a range retracement, not a prediction or directional swing identification.",
+      "EMA(n) starts at the first n closes' arithmetic mean. Each subsequent EMA = α×close + (1−α)×previous EMA, α=2/(n+1). EMA20, EMA50 and EMA200 are candidate levels; their finite-history values may differ from providers using more history.",
+      "ATR14: TR=max(H−L, |H−previous close|, |L−previous close|). Start with the mean of 14 TRs, then ATR=(13×previous ATR+TR)/14. Zone tolerance=max(0.5%×latest close, 0.5×ATR14).",
+      "Sort all candidate prices ascending. Add each candidate to the current zone only when candidate−zone minimum ≤ tolerance; otherwise start a new zone. Zone price is the arithmetic mean of all its candidates; low/high are their minimum/maximum. This avoids unlimited chain-clustering.",
+      "Confluence counts distinct method families in a zone: swing, pivot, Fibonacci and EMA (1–4). Several EMAs or repeated swing points count as only one family each. It is not a probability, strength guarantee, or independent statistical evidence.",
+      "Touches counts the last 126 daily bars whose high-low range overlaps [zone low−tolerance/2, zone high+tolerance/2]. Consecutive days count separately. Touches is not included in confluence.",
+      "Zones at or below the latest close are support; zones above it are resistance. Distance %=100×(zone price/latest close−1). All distinct calculated zones are retained, targeting at least 20 combined support/resistance points. If even five years of available history yields fewer, show the actual count rather than fabricate prices. Zones may change side after a breakout and are not guarantees.",
+      "RSI14 uses Wilder-smoothed positive and negative close changes: average=(13×previous average+current change)/14 after a 14-change SMA seed. RS=average gain/average loss; RSI=100−100/(1+RS). No losses gives 100; no gains or losses gives 50.",
+      "Trend is Bullish when close>EMA20>EMA50>EMA200, Bearish when close<EMA20<EMA50<EMA200, otherwise Mixed. Technical analysis is educational, backward-looking, and not financial advice. Yahoo's public endpoint can be delayed, changed or rate-limited.",
+    ],
+  };
+}

@@ -1,0 +1,1 @@
+- [Analysis transparency](analysis-transparency.md) — explain the independent method and distinguish confluence from confidence and delayed data from live quotes.
