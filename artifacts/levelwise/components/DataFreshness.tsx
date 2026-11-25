@@ -19,7 +19,7 @@ export function analysisAge(fetchedAt: string, now = Date.now()) {
   return { stale: elapsed >= STALE_AFTER_MS, age };
 }
 
-export function DataFreshness({ fetchedAt, compact = false }: { fetchedAt: string; compact?: boolean }) {
+export function DataFreshness({ fetchedAt, compact = false, showCachedLabel = true }: { fetchedAt: string; compact?: boolean; showCachedLabel?: boolean }) {
   const c = useColors();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function DataFreshness({ fetchedAt, compact = false }: { fetchedAt: strin
   return (
     <View testID={compact ? 'watchlist-data-freshness' : 'analysis-data-freshness'} style={{ gap: 4 }}>
       <Text style={{ fontFamily: F.s, fontSize: compact ? 11 : 12, color: stale ? c.resistance : c.mutedForeground }}>
-        {stale ? 'STALE · ' : 'Cached · '}Last refreshed {age}
+        {stale ? 'STALE · ' : showCachedLabel ? 'Cached · ' : ''}Last refreshed {age}
       </Text>
       {!compact && <Text style={{ fontFamily: F.r, fontSize: 11, lineHeight: 16, color: c.mutedForeground }}>
         {new Date(fetchedAt).toLocaleString()} · Updates only when you refresh. Marked stale after 24 hours.

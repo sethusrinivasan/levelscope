@@ -53,7 +53,7 @@ export function WatchRow({ symbol, index, count }: { symbol: string; index: numb
           <Feather name="x" size={18} color={c.mutedForeground} />
         </Pressable>
       </View>
-      {d && <DataFreshness fetchedAt={d.fetchedAt} compact />}
+      {d && <DataFreshness fetchedAt={d.fetchedAt} compact showCachedLabel={false} />}
       {d && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Mini label="Support" v={sup?.price} conf={sup?.confluence} col={c.support} bg={c.supportSoft} />
