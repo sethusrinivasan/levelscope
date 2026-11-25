@@ -120,6 +120,12 @@ components:
         exchange: { type: string }
         price: { type: number }
         previousClose: { type: number }
+        marketPrice:
+          type: number
+          description: Latest available Yahoo regular-market quote, which may be delayed
+        marketPriceAsOf:
+          type: string
+          description: ISO timestamp supplied by Yahoo for marketPrice
         change: { type: number }
         changePercent: { type: number }
         asOf: { type: string }

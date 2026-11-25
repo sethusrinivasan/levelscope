@@ -10,6 +10,10 @@ import { useApp } from '@/context/AppContext';
 import { Card, Disclaimer, ErrorPanel, Eyebrow, F, FadeIn, Pulse, Segmented, fmt, tap } from '@/components/ui';
 import { ChartLegend, LevelChart, RANGES, Range } from '@/components/LevelChart';
 import { DataFreshness } from '@/components/DataFreshness';
+import { PortfolioSummary } from '@/components/PortfolioSummary';
+import { PriceLadder } from '@/components/PriceLadder';
+import { normalizeTicker } from '@/lib/portfolio';
+import { router } from 'expo-router';
 
 const FAMILY: Record<string, string> = { swing: 'Swing extreme', pivot: 'Floor pivot', fibonacci: 'Fibonacci', fib: 'Fibonacci', ema: 'Moving average' };
 const familyName = (m: string) => FAMILY[m.toLowerCase()] ?? m.charAt(0).toUpperCase() + m.slice(1);
@@ -27,8 +31,20 @@ function loadErrorMessage(error: unknown): string {
 export default function AnalyzeScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { symbol, setSymbol, isSaved, toggle } = useApp();
+  const { symbol, setSymbol, isSaved, add, ready } = useApp();
+  const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const addTicker = async (raw: string) => {
+    const t = normalizeTicker(raw);
+    if (!t) { setAddMsg({ ok: false, text: 'Enter one valid Yahoo symbol before adding.' }); return; }
+    if (isSaved(t)) { setAddMsg({ ok: true, text: `${t} is already on your watchlist.` }); return; }
+    tap(); setAdding(true);
+    const ok = await add(t);
+    setAdding(false);
+    setAddMsg(ok ? { ok: true, text: `${t} added to your watchlist.` } : { ok: false, text: `${t} was not saved. Please try again.` });
+  };
   const [draft, setDraft] = useState<string>(symbol);
+  const draftTicker = normalizeTicker(draft);
   const [range, setRange] = useState<Range>('6M');
   const [selected, setSelected] = useState<number | null>(null);
 
@@ -60,7 +76,7 @@ export default function AnalyzeScreen() {
 
   const submit = () => {
     const s = draft.trim().toUpperCase();
-    if (/^[A-Z0-9.\-^=]{1,15}$/.test(s)) { tap(); setSymbol(s); }
+    if (normalizeTicker(s)) { tap(); setSymbol(s); }
   };
 
   return (
@@ -75,9 +91,10 @@ export default function AnalyzeScreen() {
             <Text style={{ fontFamily: F.b, fontSize: 22, letterSpacing: -0.6, color: c.foreground }}>Levelwise</Text>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.highlight }} />
           </View>
-          <Pressable testID="save-toggle" onPress={() => { tap(); toggle(symbol); }} hitSlop={10} style={({ pressed }) => [styles.saveBtn, { borderColor: c.border, backgroundColor: isSaved(symbol) ? c.primary : c.card, opacity: pressed ? 0.75 : 1 }]}>
+          <Pressable testID="save-toggle" accessibilityRole="button" accessibilityLabel={isSaved(symbol) ? `${symbol} is saved. Open watchlist` : `Add ${symbol} to watchlist`} disabled={!ready || adding}
+            onPress={() => { if (isSaved(symbol)) { tap(); router.navigate('/watchlist'); } else void addTicker(symbol); }} hitSlop={10} style={({ pressed }) => [styles.saveBtn, { borderColor: c.border, backgroundColor: isSaved(symbol) ? c.primary : c.card, opacity: pressed ? 0.75 : 1 }]}>
             <Feather name="bookmark" size={14} color={isSaved(symbol) ? c.primaryForeground : c.foreground} />
-            <Text style={{ fontFamily: F.s, fontSize: 13, color: isSaved(symbol) ? c.primaryForeground : c.foreground }}>{isSaved(symbol) ? 'Saved' : 'Save'}</Text>
+            <Text style={{ fontFamily: F.s, fontSize: 13, color: isSaved(symbol) ? c.primaryForeground : c.foreground }}>{isSaved(symbol) ? 'Saved' : 'Add to watchlist'}</Text>
           </Pressable>
         </View>
 
@@ -100,7 +117,7 @@ export default function AnalyzeScreen() {
           <TextInput
             testID="symbol-input"
             value={draft}
-            onChangeText={(t) => setDraft(t.toUpperCase())}
+            onChangeText={(t) => { setDraft(t.toUpperCase()); setAddMsg(null); }}
             onSubmitEditing={submit}
             placeholder="Any Yahoo symbol: PLTR, AAPL, SHOP.TO"
             placeholderTextColor={c.mutedForeground}
@@ -113,6 +130,21 @@ export default function AnalyzeScreen() {
             <Feather name="arrow-right" size={16} color={c.primaryForeground} />
           </Pressable>
         </View>
+        {(draftTicker && !isSaved(draftTicker)) || addMsg ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -8, flexWrap: 'wrap' }}>
+            {draftTicker && !isSaved(draftTicker) && (
+              <Pressable testID="search-add-watchlist" accessibilityRole="button" accessibilityLabel={`Add ${draftTicker} to watchlist`} disabled={!ready || adding}
+                onPress={() => { void addTicker(draftTicker); }}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, opacity: pressed || adding ? 0.7 : 1 })}>
+                <Feather name="plus" size={13} color={c.foreground} />
+                <Text style={{ fontFamily: F.s, fontSize: 12.5, color: c.foreground }}>{adding ? 'Adding...' : `Add ${draftTicker} to watchlist`}</Text>
+              </Pressable>
+            )}
+            {addMsg && <Text testID="search-add-message" style={{ fontFamily: F.m, fontSize: 12, color: addMsg.ok ? c.support : c.resistance }}>{addMsg.text}</Text>}
+          </View>
+        ) : null}
+
+        <PortfolioSummary />
 
         {q.isLoading ? <LoadingState /> : q.isError || !data ? (
           <ErrorPanel
@@ -197,8 +229,7 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
           <Text style={styles.h2(c.foreground)}>Price ladder</Text>
           <Text style={{ fontFamily: F.m, fontSize: 12, color: c.mutedForeground }}>{data.levels.length} points · Tap to inspect</Text>
         </View>
-        {data.levels.length < 20 && <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginBottom: 10 }}>Fewer than 20 distinct zones were found in the available history. No artificial levels are added.</Text>}
-        <Ladder data={data} selected={selected} onSelect={select} />
+        <PriceLadder data={data} selected={selected} onSelect={select} />
       </FadeIn>
 
       <FadeIn delay={260}>
@@ -231,53 +262,6 @@ function NearestTile({ label, item, color, soft, onPress }: { label: string; ite
         <Text style={{ fontFamily: F.r, fontSize: 13, color: c.mutedForeground, marginTop: 6 }}>No nearby zone found</Text>
       )}
     </Pressable>
-  );
-}
-
-function Dots({ n, color }: { n: number; color: string }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', gap: 3 }}>
-      {[1, 2, 3, 4].map((i) => <View key={i} style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: i <= n ? color : c.border }} />)}
-    </View>
-  );
-}
-
-function Ladder({ data, selected, onSelect }: { data: StockAnalysis; selected: number | null; onSelect: (i: number) => void }) {
-  const c = useColors();
-  const rows = data.levels.map((l, i) => ({ l, i })).sort((a, b) => b.l.price - a.l.price);
-  const res = rows.filter((r) => r.l.kind === 'resistance');
-  const sup = rows.filter((r) => r.l.kind === 'support');
-  if (!rows.length) {
-    return <Card><Text style={{ fontFamily: F.r, color: c.mutedForeground }}>No clustered levels were found for this symbol's history.</Text></Card>;
-  }
-  const Row = ({ l, i }: { l: PriceLevel; i: number }) => {
-    const col = l.kind === 'support' ? c.support : c.resistance;
-    const on = selected === i;
-    return (
-      <Pressable testID={`level-${i}`} onPress={() => onSelect(i)} style={({ pressed }) => [styles.row, { borderColor: c.border, backgroundColor: on ? c.highlightSoft : pressed ? c.muted : 'transparent' }]}>
-        <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: on ? c.highlight : col }} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: F.b, fontSize: 16, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(l.price)}</Text>
-          <Text style={{ fontFamily: F.r, fontSize: 11.5, color: c.mutedForeground }}>{l.evidence.map((e) => e.label).slice(0, 3).join(' · ')}{l.evidence.length > 3 ? ` +${l.evidence.length - 3}` : ''}</Text>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-          <Dots n={l.confluence} color={col} />
-          <Text style={{ fontFamily: F.m, fontSize: 11, color: c.mutedForeground, fontVariant: ['tabular-nums'] }}>{l.touches} touches · {l.distancePercent > 0 ? '+' : ''}{fmt(l.distancePercent)}%</Text>
-        </View>
-      </Pressable>
-    );
-  };
-  return (
-    <Card style={{ padding: 0, overflow: 'hidden' }}>
-      {res.map((r) => <Row key={r.i} {...r} />)}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: c.ink }}>
-        <Feather name="chevrons-right" size={14} color={c.highlight} />
-        <Text style={{ fontFamily: F.s, fontSize: 12, color: c.primaryForeground, letterSpacing: 0.6 }}>LATEST DAILY CLOSE</Text>
-        <Text style={{ marginLeft: 'auto', fontFamily: F.b, fontSize: 14, color: c.primaryForeground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
-      </View>
-      {sup.map((r) => <Row key={r.i} {...r} />)}
-    </Card>
   );
 }
 
@@ -372,7 +356,6 @@ const styles = {
   saveBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
   search: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, borderWidth: 1, borderRadius: 14, paddingLeft: 14, paddingRight: 6 },
   go: { width: 36, height: 36, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const },
-  row: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
   stat: { flex: 1, borderRadius: 12, padding: 12 },
   h2: (col: string) => ({ fontFamily: F.b, fontSize: 18, letterSpacing: -0.4, color: col }),
   statLabel: (col: string) => ({ fontFamily: F.s, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase' as const, color: col }),

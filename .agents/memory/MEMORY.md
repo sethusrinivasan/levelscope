@@ -1,1 +1,3 @@
 - [Analysis transparency](analysis-transparency.md) — explain the independent method and distinguish confluence from confidence and delayed data from live quotes.
+- [Portfolio import assumptions](portfolio-import-rules.md) — avoid double-counting repeated purchase files and never assume a global currency.
+- [Test interoperability](verification-pitfalls.md) — differing compiler defaults can double-wrap native-module mocks and cause false storage failures.

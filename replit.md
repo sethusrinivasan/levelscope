@@ -34,7 +34,11 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Analyze stocks with Yahoo Finance daily candles, transparent indicators, and a nearest-10-per-side support/resistance ladder.
+- Keep an ordered watchlist with fractional share quantities and average purchase prices, saved on the device.
+- Import UTF-8 purchase CSVs (`Date,StockTicker,Quantity,PurchasePrice`) from a file or pasted text. Preview grouped shares and quantity-weighted purchase prices before atomically replacing included holdings; unrelated holdings stay unchanged.
+- View invested amount, portfolio valuation and unrealized gain/loss grouped by quote currency. Market quote timestamps and daily-close fallbacks are explicit; no currency conversion is implied.
+- Calculated analysis remains cached across restarts and changes only on explicit refresh. Labels show age and mark cached results stale after 24 hours.
 
 ## User preferences
 

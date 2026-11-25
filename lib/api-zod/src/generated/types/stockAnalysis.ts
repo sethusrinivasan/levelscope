@@ -16,6 +16,10 @@ export interface StockAnalysis {
   exchange: string;
   price: number;
   previousClose: number;
+  /** Latest available Yahoo regular-market quote, which may be delayed */
+  marketPrice?: number;
+  /** ISO timestamp supplied by Yahoo for marketPrice */
+  marketPriceAsOf?: string;
   change: number;
   changePercent: number;
   asOf: string;

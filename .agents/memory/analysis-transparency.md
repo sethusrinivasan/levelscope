@@ -15,11 +15,11 @@ Credit Yahoo Finance in the app for the data. Do not mention reference or inspir
 
 **How to apply:** Apply this to screen copy, disclaimers, and server-supplied explanations shown in the app.
 
-The user wants a manual daily-data refresh/recalculation button and at least 20 support/resistance points.
+The user wants a manual daily-data refresh/recalculation button. The price ladder should show the nearest 10 points above and 10 below the daily close.
 
-**Why:** The user explicitly requested a broader set of price levels and control over refreshing the underlying daily data.
+**Why:** The user requested control over refreshing the underlying daily data, then specified a balanced 10-per-side ladder.
 
-**How to apply:** Do not restore the original short list of six levels per side. When there is insufficient real evidence, explain the shortfall rather than inventing price points to satisfy a count.
+**How to apply:** Keep all real levels in cached analysis, but limit the displayed ladder to 10 per side. When there is insufficient real evidence, explain the shortfall rather than inventing price points to satisfy a count.
 
 Calculated stock details must be cached and reused; only an explicit Refresh should force updated calculations. Clearly state how long ago cached data was last refreshed.
 

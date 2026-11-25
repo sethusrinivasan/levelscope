@@ -95,7 +95,7 @@ export function Disclaimer() {
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 14, gap: 6 }}>
       <Text style={{ fontFamily: F.r, fontSize: 12, lineHeight: 18, color: c.mutedForeground }}>
-        Market data provided by Yahoo Finance. Prices are daily candles and may be delayed; this is not a live quote. Levelwise calculates technical indicators using its own transparent methodology. Educational information only, not financial advice.
+        Market data provided by Yahoo Finance. Charts use daily candles; portfolio values use the latest available market quote or a clearly labeled daily-close fallback. Data may be delayed and is not a live streaming feed. Levelwise calculates technical indicators using its own transparent methodology. Educational information only, not financial advice.
       </Text>
     </View>
   );

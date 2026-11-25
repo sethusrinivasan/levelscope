@@ -10,6 +10,8 @@ interface YahooResult {
     currency?: string;
     fullExchangeName?: string;
     exchangeName?: string;
+    regularMarketPrice?: number;
+    regularMarketTime?: number;
     currentTradingPeriod?: { regular?: { start: number; end: number } };
   };
   timestamp?: number[];
@@ -64,6 +66,11 @@ async function load(symbol: string, range: "2y" | "5y" = "2y"): Promise<unknown>
         currency: result.meta.currency ?? "USD",
         exchange: result.meta.fullExchangeName ?? result.meta.exchangeName ?? "Yahoo Finance",
         price: last.close,
+        ...(Number.isFinite(result.meta.regularMarketPrice) && result.meta.regularMarketPrice! > 0 &&
+            Number.isFinite(result.meta.regularMarketTime) && result.meta.regularMarketTime! > 0 ? {
+          marketPrice: result.meta.regularMarketPrice!,
+          marketPriceAsOf: new Date(result.meta.regularMarketTime! * 1000).toISOString(),
+        } : {}),
         previousClose: previous.close,
         change: last.close - previous.close,
         changePercent: (last.close / previous.close - 1) * 100,
