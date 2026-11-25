@@ -7,6 +7,7 @@ import { useGetStockAnalysis, getGetStockAnalysisQueryKey } from '@workspace/api
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
 import { Card, Disclaimer, Eyebrow, F, FadeIn, Pulse, fmt, tap } from '@/components/ui';
+import { DataFreshness } from '@/components/DataFreshness';
 
 export default function WatchlistScreen() {
   const c = useColors();
@@ -81,6 +82,7 @@ function Row({ symbol }: { symbol: string }) {
           <Feather name="x" size={18} color={c.mutedForeground} />
         </Pressable>
       </View>
+      {d && <DataFreshness fetchedAt={d.fetchedAt} compact />}
       {d && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Mini label="Support" v={sup?.price} conf={sup?.confluence} col={c.support} bg={c.supportSoft} />

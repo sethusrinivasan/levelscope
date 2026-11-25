@@ -9,6 +9,7 @@ import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
 import { Card, Disclaimer, ErrorPanel, Eyebrow, F, FadeIn, Pulse, Segmented, fmt, tap } from '@/components/ui';
 import { ChartLegend, LevelChart, RANGES, Range } from '@/components/LevelChart';
+import { DataFreshness } from '@/components/DataFreshness';
 
 const FAMILY: Record<string, string> = { swing: 'Swing extreme', pivot: 'Floor pivot', fibonacci: 'Fibonacci', fib: 'Fibonacci', ema: 'Moving average' };
 const familyName = (m: string) => FAMILY[m.toLowerCase()] ?? m.charAt(0).toUpperCase() + m.slice(1);
@@ -88,7 +89,10 @@ export default function AnalyzeScreen() {
             <Text style={{ fontFamily: F.s, fontSize: 13, color: c.primaryForeground }}>{refresh.isPending ? 'Loading daily data & recalculating…' : 'Refresh data & recalculate'}</Text>
           </Pressable>
           {refreshError && <Text accessibilityRole="alert" style={{ fontFamily: F.r, fontSize: 12, color: c.resistance }}>{refreshError}</Text>}
-          {data && <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>{data.candles.length} daily bars · {data.levels.length} support/resistance points · fetched {new Date(data.fetchedAt).toLocaleTimeString()}</Text>}
+          {data && <>
+            <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>{data.candles.length} daily bars · {data.levels.length} support/resistance points</Text>
+            <DataFreshness fetchedAt={data.fetchedAt} />
+          </>}
         </View>
 
         <View style={[styles.search, { backgroundColor: c.card, borderColor: c.input }]}>

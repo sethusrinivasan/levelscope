@@ -5,6 +5,7 @@ import { useGetStockAnalysis, getGetStockAnalysisQueryKey } from '@workspace/api
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
 import { Card, Disclaimer, ErrorPanel, Eyebrow, F, Pulse, fmt } from '@/components/ui';
+import { DataFreshness } from '@/components/DataFreshness';
 
 const LESSONS: { n: string; t: string; body: string; f?: string }[] = [
   { n: '01', t: 'Swing extremes', body: 'Across the loaded daily history (two years, extended to five when needed to find 20 zones), a swing high exceeds the two candles on each side; a swing low is the mirror image. Older levels may be less relevant.', f: 'high[i] > high[i±1], high[i±2]' },
@@ -72,6 +73,7 @@ export default function LearnScreen() {
           <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground }}>{q.data.dataNote}</Text>
         </Card>
       )}
+      {q.data && <DataFreshness fetchedAt={q.data.fetchedAt} />}
       <Disclaimer />
     </ScrollView>
   );

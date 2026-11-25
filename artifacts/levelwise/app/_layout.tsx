@@ -5,6 +5,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
+import { AnalysisCache, ANALYSIS_CACHE_OPTIONS } from '@/context/AnalysisCache';
 import { setBaseUrl } from '@workspace/api-client-react';
 import {
   Inter_400Regular,
@@ -23,7 +24,7 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: {
-    staleTime: 5 * 60 * 1000,
+    ...ANALYSIS_CACHE_OPTIONS,
     retry: (failureCount, error) => {
       const status = (error as { status?: number }).status;
       return status !== 400 && status !== 404 && failureCount < 2;
@@ -60,6 +61,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
+          <AnalysisCache>
           <AppProvider>
             <GestureHandlerRootView style={{ flex: 1 }}>
               <KeyboardProvider>
@@ -68,6 +70,7 @@ export default function RootLayout() {
               </KeyboardProvider>
             </GestureHandlerRootView>
           </AppProvider>
+          </AnalysisCache>
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

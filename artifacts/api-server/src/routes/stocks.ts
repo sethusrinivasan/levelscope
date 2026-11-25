@@ -19,7 +19,7 @@ interface YahooResult {
     volume: Array<number | null>;
   }> };
 }
-const cache = new Map<string, { expires: number; data: unknown }>();
+const cache = new Map<string, { data: unknown }>();
 const pending = new Map<string, Promise<unknown>>();
 
 async function load(symbol: string, range: "2y" | "5y" = "2y"): Promise<unknown> {
@@ -70,7 +70,7 @@ async function load(symbol: string, range: "2y" | "5y" = "2y"): Promise<unknown>
         asOf: last.date,
         fetchedAt: new Date().toISOString(),
         source: "Yahoo Finance · public daily feed",
-        dataNote: `Latest completed daily bar, not a live quote. Unadjusted OHLCV. ${candles.length} daily bars loaded (${range} requested). Feed may be delayed. Refresh bypasses the 5-minute app cache and recalculates all statistics.${analysis.levels.length < 20 ? ` Only ${analysis.levels.length} distinct zones were found; no artificial levels have been added.` : ""}`,
+        dataNote: `Latest completed daily bar, not a live quote. Unadjusted OHLCV. ${candles.length} daily bars loaded (${range} requested). Market data provided by Yahoo Finance and may be delayed. Calculated details are cached until you explicitly refresh; cached results are marked stale after 24 hours.${analysis.levels.length < 20 ? ` Only ${analysis.levels.length} distinct zones were found; no artificial levels have been added.` : ""}`,
         candles, ...analysis,
       };
     } catch (error) {
@@ -92,7 +92,7 @@ const handleAnalysis: RequestHandler = async (req, res) => {
   }
   const cached = cache.get(symbol);
   const forceRefresh = req.method === "POST";
-  if (!forceRefresh && cached && cached.expires > Date.now()) {
+  if (!forceRefresh && cached) {
     res.json(cached.data);
     return;
   }
@@ -105,7 +105,7 @@ const handleAnalysis: RequestHandler = async (req, res) => {
     }
     const data = await work;
     if (cache.size >= 200) cache.delete(cache.keys().next().value!);
-    cache.set(symbol, { expires: Date.now() + 300000, data });
+    cache.set(symbol, { data });
     res.json(data);
   } catch (error) {
     req.log.warn({ err: error, symbol }, "Stock feed request failed");
