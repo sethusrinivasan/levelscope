@@ -55,8 +55,8 @@ export function Pulse({ style }: { style: ViewStyle }) {
   const v = useRef(new Animated.Value(0.45)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
-      Animated.timing(v, { toValue: 1, duration: 750, useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0.45, duration: 750, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 1, duration: 750, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(v, { toValue: 0.45, duration: 750, useNativeDriver: Platform.OS !== 'web' }),
     ]));
     a.start();
     return () => a.stop();
@@ -67,7 +67,9 @@ export function Pulse({ style }: { style: ViewStyle }) {
 export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: ViewStyle }) {
   const o = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(o, { toValue: 1, duration: 380, delay, useNativeDriver: true }).start();
+    const animation = Animated.timing(o, { toValue: 1, duration: 380, delay, useNativeDriver: Platform.OS !== 'web' });
+    animation.start();
+    return () => animation.stop();
   }, [o, delay]);
   const ty = o.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
   return <Animated.View style={[{ opacity: o, transform: [{ translateY: ty }] }, style]}>{children}</Animated.View>;

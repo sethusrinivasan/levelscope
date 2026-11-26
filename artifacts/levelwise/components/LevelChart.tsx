@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Candle, PriceLevel } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
@@ -81,7 +81,7 @@ export function LevelChart({ candles, levels, range, selected, onSelect, price }
             return (
               <React.Fragment key={`lv${i}`}>
                 {on && <Rect x={0} width={plotW} y={y(l.high)} height={Math.max(2, y(l.low) - y(l.high))} fill={c.highlightSoft} opacity={0.85} />}
-                <Line x1={0} x2={plotW} y1={y(l.price)} y2={y(l.price)} stroke={on ? c.highlight : col} strokeWidth={on ? 2 : 1} strokeDasharray={on ? undefined : '4,4'} opacity={selected === null || on ? 0.95 : 0.4} onPress={() => onSelect(i)} />
+                <Line x1={0} x2={plotW} y1={y(l.price)} y2={y(l.price)} stroke={on ? c.highlight : col} strokeWidth={on ? 2 : 1} strokeDasharray={on ? undefined : '4,4'} opacity={selected === null || on ? 0.95 : 0.4} />
               </React.Fragment>
             );
           })}
@@ -106,6 +106,22 @@ export function LevelChart({ candles, levels, range, selected, onSelect, price }
           <SvgText x={2} y={H - 6} fontSize={9.5} fill={c.mutedForeground}>{first}</SvgText>
           <SvgText x={plotW} y={H - 6} fontSize={9.5} fill={c.mutedForeground} textAnchor="end">{last}</SvgText>
         </Svg>
+      )}
+      {/* Keep SVG purely visual. SVG's touch mixin forwards native responder
+          properties to DOM elements on web, producing unknown-handler errors. */}
+      {w > 0 && (
+        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          {visibleLevels.map(({ l, i }) => (
+            <Pressable
+              key={`hit${i}`}
+              testID={`chart-level-${i}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Inspect ${l.kind} at ${fmt(l.price)}`}
+              onPress={() => onSelect(i)}
+              style={{ position: 'absolute', left: 0, top: Math.max(0, y(l.price) - 8), width: plotW, height: 16 }}
+            />
+          ))}
+        </View>
       )}
     </View>
   );
