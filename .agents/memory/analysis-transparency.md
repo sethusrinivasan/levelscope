@@ -15,11 +15,17 @@ Credit Yahoo Finance in the app for the data. Do not mention reference or inspir
 
 **How to apply:** Apply this to screen copy, disclaimers, and server-supplied explanations shown in the app.
 
-The user wants a manual daily-data refresh/recalculation button. The price ladder should show the nearest 10 points above and 10 below the daily close.
+The user wants a manual quote/daily-data refresh and recalculation button. The price ladder should show the nearest 10 points above and 10 below the displayed price.
 
 **Why:** The user requested control over refreshing the underlying daily data, then specified a balanced 10-per-side ladder.
 
-**How to apply:** Keep all real levels in cached analysis, but limit the displayed ladder to 10 per side. When there is insufficient real evidence, explain the shortfall rather than inventing price points to satisfy a count.
+**How to apply:** Keep all real levels in cached analysis, but limit the displayed ladder to 10 per side. Use the latest available regular-market quote as the reference, with an explicitly labeled completed-close fallback. When there is insufficient real evidence, explain the shortfall rather than inventing price points to satisfy a count.
+
+Use the latest available regular-market quote consistently for the main price, watchlist price, price marker, portfolio valuation, support/resistance sides and distances. Keep historical indicators based on completed daily candles and label their session date separately.
+
+**Why:** The user reported that the current day's price was not factored into the current view and asked to correct it. A cached or delayed Yahoo quote must not be presented as a guaranteed real-time price.
+
+**How to apply:** Show the original quote timestamp, preserve explicit-refresh caching, and measure quote change against the preceding trading session's close. Do not silently change historical candles or cached refresh timestamps to make the view look current.
 
 Calculated stock details must be cached and reused; only an explicit Refresh should force updated calculations. Clearly state how long ago cached data was last refreshed.
 

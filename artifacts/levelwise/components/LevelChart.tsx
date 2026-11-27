@@ -34,12 +34,12 @@ export function LevelChart({ candles, levels, range, selected, onSelect, price }
     const e = { 20: emaSeries(closes, 20), 50: emaSeries(closes, 50), 200: emaSeries(closes, 200) };
     const start = Math.max(0, candles.length - SESSIONS[range]);
     const view = candles.slice(start);
-    let lo = Math.min(...view.map((k) => k.low));
-    let hi = Math.max(...view.map((k) => k.high));
+    let lo = Math.min(price, ...view.map((k) => k.low));
+    let hi = Math.max(price, ...view.map((k) => k.high));
     const pad = (hi - lo) * 0.06 || 1;
     lo -= pad; hi += pad;
     return { view, start, lo, hi, e };
-  }, [candles, range]);
+  }, [candles, range, price]);
 
   if (!candles.length) return null;
   const { view, start, lo, hi, e } = data;

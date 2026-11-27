@@ -12,7 +12,8 @@ import { ChartLegend, LevelChart, RANGES, Range } from '@/components/LevelChart'
 import { DataFreshness } from '@/components/DataFreshness';
 import { PortfolioSummary } from '@/components/PortfolioSummary';
 import { PriceLadder } from '@/components/PriceLadder';
-import { normalizeTicker } from '@/lib/portfolio';
+import { fmtTime, normalizeTicker, valuationPrice } from '@/lib/portfolio';
+import { currentAnalysis } from '@/lib/current-analysis';
 import { router } from 'expo-router';
 
 const FAMILY: Record<string, string> = { swing: 'Swing extreme', pivot: 'Floor pivot', fibonacci: 'Fibonacci', fib: 'Fibonacci', ema: 'Moving average' };
@@ -69,7 +70,7 @@ export default function AnalyzeScreen() {
       setRefreshError(`${loadErrorMessage(error)} Any displayed analysis is unchanged.`);
     }
   };
-  const data = q.data;
+  const data = useMemo(() => q.data ? currentAnalysis(q.data) : undefined, [q.data]);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top + 8;
   const bottomPad = Platform.OS === 'web' ? 118 : insets.bottom + 96;
@@ -99,15 +100,14 @@ export default function AnalyzeScreen() {
         </View>
 
         <View style={{ gap: 7 }}>
-          <Pressable testID="refresh-analysis" accessibilityRole="button" accessibilityLabel="Refresh daily data and recalculate analysis"
+          <Pressable testID="refresh-analysis" accessibilityRole="button" accessibilityLabel="Refresh latest quote, daily data and recalculate analysis"
             disabled={refresh.isPending || q.isLoading} onPress={() => { void reload(); }}
             style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, backgroundColor: c.primary, opacity: pressed || refresh.isPending || q.isLoading ? 0.65 : 1 })}>
             {refresh.isPending ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <Feather name="refresh-cw" size={16} color={c.primaryForeground} />}
-            <Text style={{ fontFamily: F.s, fontSize: 13, color: c.primaryForeground }}>{refresh.isPending ? 'Loading daily data & recalculating…' : 'Refresh data & recalculate'}</Text>
+            <Text style={{ fontFamily: F.s, fontSize: 13, color: c.primaryForeground }}>{refresh.isPending ? 'Updating quote & recalculating…' : 'Refresh price & recalculate'}</Text>
           </Pressable>
           {refreshError && <Text accessibilityRole="alert" style={{ fontFamily: F.r, fontSize: 12, color: c.resistance }}>{refreshError}</Text>}
           {data && <>
-            <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>{data.candles.length} daily bars · {data.levels.length} support/resistance points</Text>
             <DataFreshness fetchedAt={data.fetchedAt} />
           </>}
         </View>
@@ -177,6 +177,7 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
   data: StockAnalysis; range: Range; setRange: (r: Range) => void; selected: number | null; setSelected: (i: number | null) => void;
 }) {
   const c = useColors();
+  const quote = valuationPrice(data);
   const up = data.change >= 0;
   const { nearestSup, nearestRes } = useMemo(() => {
     let s: { l: PriceLevel; i: number } | null = null;
@@ -193,7 +194,7 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
   return (
     <View style={{ gap: 18 }}>
       <FadeIn>
-        <Eyebrow>{data.exchange} · {data.currency} · daily close {data.asOf}</Eyebrow>
+        <Eyebrow>{data.exchange} · {data.currency} · {quote?.basis === 'market' ? 'Latest regular-market quote' : `Daily close fallback ${data.asOf}`}</Eyebrow>
         <Text style={{ fontFamily: F.b, fontSize: 26, letterSpacing: -0.7, color: c.foreground, marginTop: 6 }} numberOfLines={2}>{data.name}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
           <Text adjustsFontSizeToFit numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.b, fontSize: 38, letterSpacing: -1.4, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
@@ -203,6 +204,11 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
         </View>
         <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginTop: 4 }}>
           {data.symbol} · prev close {fmt(data.previousClose)} · {data.source}
+        </Text>
+        <Text testID="quote-timestamp" style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginTop: 4 }}>
+          {quote?.basis === 'market'
+            ? `Quote as of ${fmtTime(quote.asOf)} · May be delayed; refresh for the latest available price.`
+            : 'No usable market quote is cached. Showing the completed daily close; refresh to request a quote.'}
         </Text>
       </FadeIn>
 
@@ -233,7 +239,8 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
       </FadeIn>
 
       <FadeIn delay={260}>
-        <Text style={[styles.h2(c.foreground), { marginBottom: 10 }]}>Indicators</Text>
+        <Text style={[styles.h2(c.foreground), { marginBottom: 10 }]}>Daily indicators</Text>
+        <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginBottom: 10 }}>Completed sessions through {data.asOf}; excludes intraday movements.</Text>
         <Indicators data={data} />
       </FadeIn>
 

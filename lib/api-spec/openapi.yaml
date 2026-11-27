@@ -126,6 +126,9 @@ components:
         marketPriceAsOf:
           type: string
           description: ISO timestamp supplied by Yahoo for marketPrice
+        marketPreviousClose:
+          type: number
+          description: Completed close of the trading session preceding the market quote, using the exchange timezone
         change: { type: number }
         changePercent: { type: number }
         asOf: { type: string }

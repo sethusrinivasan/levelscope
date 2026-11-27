@@ -1,3 +1,3 @@
-- [Analysis transparency](analysis-transparency.md) — explain the independent method and distinguish confluence from confidence and delayed data from live quotes.
+- [Analysis transparency](analysis-transparency.md) — latest quoted prices versus completed-candle indicators, level weights, and explicit-refresh caching.
 - [Portfolio import assumptions](portfolio-import-rules.md) — avoid double-counting repeated purchase files and never assume a global currency.
-- [Test interoperability](verification-pitfalls.md) — differing compiler defaults can double-wrap native-module mocks and cause false storage failures.
+- [Verification pitfalls](verification-pitfalls.md) — compiler defaults can double-wrap mocks; non-atomic client generation can leave Metro with stale resolution errors.

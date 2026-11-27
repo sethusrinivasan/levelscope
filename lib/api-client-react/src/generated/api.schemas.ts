@@ -62,6 +62,8 @@ export interface StockAnalysis {
   marketPrice?: number;
   /** ISO timestamp supplied by Yahoo for marketPrice */
   marketPriceAsOf?: string;
+  /** Completed close of the trading session preceding the market quote, using the exchange timezone */
+  marketPreviousClose?: number;
   change: number;
   changePercent: number;
   asOf: string;

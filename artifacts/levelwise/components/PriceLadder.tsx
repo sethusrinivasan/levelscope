@@ -7,7 +7,7 @@ import { Card, F, fmt } from '@/components/ui';
 
 export const LADDER_SIDE = 10;
 
-/** Nearest N per side around the daily close. Never mutates data.levels; keeps original indices. */
+/** Nearest N per side around the displayed price. Never mutates data.levels; keeps original indices. */
 export function nearestLadder(levels: PriceLevel[], close: number, n = LADDER_SIDE) {
   const all = levels.map((l, i) => ({ l, i }));
   const res = all.filter((r) => r.l.kind === 'resistance').sort((a, b) => Math.abs(a.l.price - close) - Math.abs(b.l.price - close));

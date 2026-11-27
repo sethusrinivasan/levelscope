@@ -10,6 +10,12 @@ function matchCase(src: string, word: string): string {
 
 export function displayMethodology(text: string): string {
   if (typeof text !== 'string') return '';
+  if (/^Price is the latest available completed daily close/.test(text)) {
+    return 'The displayed price is Yahoo Finance’s latest available regular-market quote (possibly delayed), with its original quote timestamp. Change = quote − previous trading session close; change % = 100 × change / previous session close. If no usable quote is cached, the completed daily close is explicitly labeled as a fallback. Historical indicators use completed daily candles, not an unfinished session. Refresh requests updated quotes and daily history; reopening the app does not silently update cached values.';
+  }
+  if (/^Zones at or below the latest daily close/.test(text)) {
+    return 'Zones at or below the displayed quote are support; zones above it are resistance. Distance %=100×(zone price/displayed price−1). The ladder displays the nearest 10 above and 10 below the displayed price, or the available count if fewer exist. Historical zone candidates and weights do not change merely because a quote crosses a level, but its support/resistance side and distance do. No artificial levels are added.';
+  }
   // Replace a legacy confluence definition sentence with the full equal-weight definition.
   if (/^\s*confluence\s+(counts|is)\b/i.test(text)) return WEIGHT_DEFINITION;
   return text

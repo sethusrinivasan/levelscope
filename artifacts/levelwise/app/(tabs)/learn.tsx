@@ -18,7 +18,7 @@ const LESSONS: { n: string; t: string; body: string; f?: string }[] = [
   { n: '04', t: 'Exponential moving averages', body: 'EMA20, EMA50 and EMA200 are seeded with the simple average of the first n closes, then each new close is blended in.', f: 'α = 2 / (n + 1)\nEMAt = α · Closet + (1 − α) · EMAt−1' },
   { n: '05', t: 'RSI 14 (Wilder)', body: 'Average gains and losses are smoothed with Wilder’s method over 14 sessions. Above 70 is often called overbought, below 30 oversold — descriptions, not signals.', f: 'avg = (prev × 13 + current) / 14\nRSI = 100 − 100 / (1 + avgGain / avgLoss)' },
   { n: '06', t: 'ATR 14 and clustering', body: 'Average True Range measures typical daily movement. Candidate prices from all methods that sit close together are clustered; the level is their arithmetic mean.', f: 'TR = max(H − L, |H − Cprev|, |L − Cprev|)\ntolerance = max(0.005 × close, 0.5 × ATR14)' },
-  { n: '07', t: 'Level weights vs touches', body: WEIGHT_DEFINITION + ' Example: a zone with two swing lows, EMA20 and EMA50 has Weight 2/4. Touches are a separate count of daily candles that traded into the level band. Levels above the latest daily close are resistance; below are support.' },
+  { n: '07', t: 'Level weights vs touches', body: WEIGHT_DEFINITION + ' Example: a zone with two swing lows, EMA20 and EMA50 has Weight 2/4. Touches are a separate count of daily candles that traded into the level band. Levels above the displayed market price are resistance; at or below are support. The completed daily close is used only when no usable quote is available.' },
 ];
 
 type WikipediaReference = { label: string; url: `https://en.wikipedia.org/wiki/${string}` };

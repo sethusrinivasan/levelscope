@@ -109,4 +109,10 @@ for (os of ['web', 'ios', 'android']) {
 width = 0;
 assert(!flatten(LevelChart(input)).some(node => node.type === 'pressable'));
 assert.equal(LevelChart({ ...input, candles: [] }), null);
+width = 400;
+for (const price of [80, 250]) {
+  const marker = flatten(LevelChart({ ...input, price })).find(node => node.type === 'rect' && node.props.x === 349);
+  assert(marker && marker.props.y >= 0 && marker.props.y + 16 <= 280,
+    'A current quote beyond the historical range must remain visible');
+}
 console.log('PASS: handler-free SVG, tappable visible levels, correct selection, and platform-specific animation drivers on web/iOS/Android.');

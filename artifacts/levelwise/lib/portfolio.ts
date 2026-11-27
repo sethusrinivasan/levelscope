@@ -26,7 +26,9 @@ export type Valuation = {
 export function valuationPrice(d: StockAnalysis | undefined): Valuation | null {
   if (!d) return null;
   if (typeof d.marketPrice === 'number' && Number.isFinite(d.marketPrice) && d.marketPrice > 0 &&
-      d.marketPriceAsOf && Number.isFinite(Date.parse(d.marketPriceAsOf))) {
+      d.marketPriceAsOf && Number.isFinite(Date.parse(d.marketPriceAsOf)) &&
+      // Never prefer a quote from before the latest completed daily candle.
+      !(Date.parse(d.marketPriceAsOf) < Date.parse(d.candles?.at(-1)?.date ?? d.asOf))) {
     return { price: d.marketPrice, asOf: d.marketPriceAsOf, basis: 'market' };
   }
   if (Number.isFinite(d.price) && d.price > 0) return { price: d.price, asOf: d.asOf, basis: 'close' };

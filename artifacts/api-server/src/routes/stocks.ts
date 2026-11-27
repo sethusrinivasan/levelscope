@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { analyze, type Candle } from "../lib/stock-analysis";
+import { marketQuote } from "../lib/market-quote";
 
 const router = Router();
 interface YahooResult {
@@ -12,6 +13,7 @@ interface YahooResult {
     exchangeName?: string;
     regularMarketPrice?: number;
     regularMarketTime?: number;
+    exchangeTimezoneName?: string;
     currentTradingPeriod?: { regular?: { start: number; end: number } };
   };
   timestamp?: number[];
@@ -45,6 +47,7 @@ async function load(symbol: string, range: "2y" | "5y" = "2y"): Promise<unknown>
       const session = result.meta.currentTradingPeriod?.regular;
       const now = Date.now() / 1000;
       const candles: Candle[] = [];
+      const completedBars: { timestamp: number; close: number }[] = [];
       result.timestamp.forEach((timestamp, i) => {
         if (session && timestamp >= session.start && now < session.end) return;
         const open = quote.open[i], high = quote.high[i], low = quote.low[i], close = quote.close[i], volume = quote.volume[i];
@@ -54,6 +57,7 @@ async function load(symbol: string, range: "2y" | "5y" = "2y"): Promise<unknown>
           date: new Date(timestamp * 1000).toISOString().slice(0, 10),
           open: open!, high: high!, low: low!, close: close!, volume: volume!,
         });
+        completedBars.push({ timestamp, close: close! });
       });
       const analysis = analyze(candles);
       // Load a longer real history rather than manufacturing extra levels.
@@ -66,11 +70,7 @@ async function load(symbol: string, range: "2y" | "5y" = "2y"): Promise<unknown>
         currency: result.meta.currency ?? "USD",
         exchange: result.meta.fullExchangeName ?? result.meta.exchangeName ?? "Yahoo Finance",
         price: last.close,
-        ...(Number.isFinite(result.meta.regularMarketPrice) && result.meta.regularMarketPrice! > 0 &&
-            Number.isFinite(result.meta.regularMarketTime) && result.meta.regularMarketTime! > 0 ? {
-          marketPrice: result.meta.regularMarketPrice!,
-          marketPriceAsOf: new Date(result.meta.regularMarketTime! * 1000).toISOString(),
-        } : {}),
+        ...marketQuote(result.meta, completedBars),
         previousClose: previous.close,
         change: last.close - previous.close,
         changePercent: (last.close / previous.close - 1) * 100,

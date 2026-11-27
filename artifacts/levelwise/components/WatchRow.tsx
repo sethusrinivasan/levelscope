@@ -9,7 +9,8 @@ import { F, Pulse, fmt, tap } from '@/components/ui';
 import { DataFreshness } from '@/components/DataFreshness';
 import { HoldingEditor } from '@/components/HoldingEditor';
 import { signed } from '@/components/PortfolioSummary';
-import { fmtTime, positionPL, reasonText, signTone } from '@/lib/portfolio';
+import { fmtTime, positionPL, reasonText, signTone, valuationPrice } from '@/lib/portfolio';
+import { currentAnalysis } from '@/lib/current-analysis';
 
 type Confirm = null | 'remove' | 'clear';
 
@@ -17,7 +18,8 @@ export function WatchRow({ symbol, index, count }: { symbol: string; index: numb
   const c = useColors();
   const { setSymbol, remove, move, holdings, clearHolding } = useApp();
   const q = useGetStockAnalysis(symbol, { query: { queryKey: getGetStockAnalysisQueryKey(symbol) } });
-  const d = q.data;
+  const d = q.data ? currentAnalysis(q.data) : undefined;
+  const quote = valuationPrice(d);
   const holding = holdings[symbol];
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -54,6 +56,9 @@ export function WatchRow({ symbol, index, count }: { symbol: string; index: numb
         </Pressable>
       </View>
       {d && <DataFreshness fetchedAt={d.fetchedAt} compact showCachedLabel={false} />}
+      {quote && <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+        {quote.basis === 'market' ? `Regular-market quote · ${fmtTime(quote.asOf)} · May be delayed` : `Daily close fallback · ${quote.asOf}`}
+      </Text>}
       {d && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Mini label="Support" v={sup?.price} conf={sup?.confluence} col={c.support} bg={c.supportSoft} />
