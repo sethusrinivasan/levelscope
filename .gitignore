@@ -53,3 +53,23 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local secrets and signing credentials (keep safe example templates).
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+
+# Local uploads, private portfolio files and generated exports.
+/attached_assets/
+/private-data/
+/portfolio-imports/
+/portfolio-exports/
+/portfolio*.csv
+/levelwise-portfolio*.csv
+/generated-artifacts/
