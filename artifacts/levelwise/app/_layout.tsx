@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
 import { AnalysisCache, ANALYSIS_CACHE_OPTIONS } from '@/context/AnalysisCache';
+import { LaunchDisclaimer } from '@/components/LaunchDisclaimer';
 import { setBaseUrl } from '@workspace/api-client-react';
 import {
   Inter_400Regular,
@@ -60,17 +61,19 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
+        <StatusBar style="dark" />
         <QueryClientProvider client={queryClient}>
+          <LaunchDisclaimer>
           <AnalysisCache>
           <AppProvider>
             <GestureHandlerRootView style={{ flex: 1 }}>
               <KeyboardProvider>
-                <StatusBar style="dark" />
                 <RootLayoutNav />
               </KeyboardProvider>
             </GestureHandlerRootView>
           </AppProvider>
           </AnalysisCache>
+          </LaunchDisclaimer>
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
