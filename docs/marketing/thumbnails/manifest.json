@@ -1,0 +1,73 @@
+{
+  "brand": "Levelwise",
+  "data": "Synthetic illustrations; no real quotes or personal holdings",
+  "font": "Inter (installed app dependency; editable SVGs use system fallback if absent)",
+  "images": [
+    {
+      "id": "01-overview-landscape",
+      "title": "A clearer view of every stock",
+      "variant": "landscape",
+      "width": 1600,
+      "height": 900,
+      "source": "sources/01-overview-landscape.svg",
+      "output": "exports/01-overview-landscape.png",
+      "bytes": 107004,
+      "sha256": "e5c6bea1c491f1e4d25e6e58407158efc2e9d1d2306f33e2e3bd215e53966fc7"
+    },
+    {
+      "id": "01-overview-square",
+      "title": "A clearer view of every stock",
+      "variant": "square",
+      "width": 1080,
+      "height": 1080,
+      "source": "sources/01-overview-square.svg",
+      "output": "exports/01-overview-square.png",
+      "bytes": 85439,
+      "sha256": "4ac3be694b825a627a5ed31ccda4de786b468ce855fb3c7570957d37d7c22c9a"
+    },
+    {
+      "id": "02-level-weights-landscape",
+      "title": "Price levels with evidence",
+      "variant": "landscape",
+      "width": 1600,
+      "height": 900,
+      "source": "sources/02-level-weights-landscape.svg",
+      "output": "exports/02-level-weights-landscape.png",
+      "bytes": 132822,
+      "sha256": "1825f500acaa6d8645d56dbfa9816bad831f299c033e0cb052deeb5bffd53d20"
+    },
+    {
+      "id": "02-level-weights-square",
+      "title": "Price levels with evidence",
+      "variant": "square",
+      "width": 1080,
+      "height": 1080,
+      "source": "sources/02-level-weights-square.svg",
+      "output": "exports/02-level-weights-square.png",
+      "bytes": 100733,
+      "sha256": "09309452fc70f17452530b0da0f0bc9326df52adf25381daa285515b36cc9e56"
+    },
+    {
+      "id": "03-portfolio-landscape",
+      "title": "Your watchlist and your positions",
+      "variant": "landscape",
+      "width": 1600,
+      "height": 900,
+      "source": "sources/03-portfolio-landscape.svg",
+      "output": "exports/03-portfolio-landscape.png",
+      "bytes": 147153,
+      "sha256": "113b380442ca822ac8081e770342bab8fba442b4bdfb399f4000f68396147cd7"
+    },
+    {
+      "id": "03-portfolio-square",
+      "title": "Your watchlist and your positions",
+      "variant": "square",
+      "width": 1080,
+      "height": 1080,
+      "source": "sources/03-portfolio-square.svg",
+      "output": "exports/03-portfolio-square.png",
+      "bytes": 119319,
+      "sha256": "3a4f3d2a39be1e44cde5f8fc3cb38559bd1e10d7f9a67fbecef67dc45f7a0be8"
+    }
+  ]
+}
