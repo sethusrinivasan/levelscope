@@ -142,6 +142,11 @@ export function WatchRow({
               <Text style={{ fontFamily: F.s, fontSize: 10.5, color: up ? c.support : c.resistance }}>
                 {up ? '+' : ''}{fmt(d.changePercent)}%
               </Text>
+              {d.extendedHours && (
+                <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 9.5, color: d.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'], marginTop: 1 }}>
+                  {d.extendedHours.session === 'post' ? 'AH' : 'Pre'} {fmt(d.extendedHours.price)} ({d.extendedHours.change >= 0 ? '+' : ''}{fmt(d.extendedHours.changePercent)}%)
+                </Text>
+              )}
             </>
           ) : q.isError ? (
             <Pressable testID={`retry-${symbol}`} accessibilityLabel={`Retry loading ${symbol}`} onPress={() => q.refetch()} hitSlop={8}>

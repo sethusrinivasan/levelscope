@@ -51,6 +51,15 @@ export interface Indicators {
   trend: string;
 }
 
+export interface ExtendedHoursData {
+  session: 'pre' | 'post';
+  label: string;
+  price: number;
+  change: number;
+  changePercent: number;
+  asOf: string;
+}
+
 export interface StockAnalysis {
   symbol: string;
   name: string;
@@ -75,6 +84,7 @@ export interface StockAnalysis {
   levels: PriceLevel[];
   indicators: Indicators;
   methodology: string[];
+  extendedHours?: ExtendedHoursData;
 }
 
 export interface HealthStatus {

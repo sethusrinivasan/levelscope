@@ -243,6 +243,24 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
             {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
           </Text>
         </View>
+        {data.extendedHours && (
+          <View testID="extended-hours-badge" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
+            <View style={{ paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4, backgroundColor: c.secondary, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+              <Text style={{ fontFamily: F.s, fontSize: 10.5, color: c.mutedForeground }}>
+                {data.extendedHours.label}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: F.b, fontSize: 13.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>
+              {fmt(data.extendedHours.price)}
+            </Text>
+            <Text style={{ fontFamily: F.s, fontSize: 12, color: data.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+              {data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.change)} ({data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.changePercent)}%)
+            </Text>
+            <Text style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
+              · {fmtTime(data.extendedHours.asOf)}
+            </Text>
+          </View>
+        )}
         <Text testID="quote-timestamp" style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginTop: 4 }}>
           {data.symbol} · prev close {fmt(data.previousClose)} · {quote?.basis === 'market' ? `as of ${fmtTime(quote.asOf)}` : `as of ${data.asOf}`} · Yahoo Finance
         </Text>

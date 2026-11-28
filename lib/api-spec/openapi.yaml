@@ -146,6 +146,15 @@ components:
         methodology:
           type: array
           items: { type: string }
+        extendedHours:
+          type: object
+          properties:
+            session: { type: string, enum: [pre, post] }
+            label: { type: string }
+            price: { type: number }
+            change: { type: number }
+            changePercent: { type: number }
+            asOf: { type: string }
     HealthStatus:
       type: object
       properties:

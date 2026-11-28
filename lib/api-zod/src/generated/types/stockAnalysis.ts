@@ -33,4 +33,12 @@ export interface StockAnalysis {
   levels: PriceLevel[];
   indicators: Indicators;
   methodology: string[];
+  extendedHours?: {
+    session: 'pre' | 'post';
+    label: string;
+    price: number;
+    change: number;
+    changePercent: number;
+    asOf: string;
+  };
 }
