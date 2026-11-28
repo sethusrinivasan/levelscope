@@ -49,6 +49,8 @@ export default function AnalyzeScreen() {
   const draftTicker = normalizeTicker(draft);
   const [range, setRange] = useState<Range>('6M');
   const [selected, setSelected] = useState<number | null>(null);
+  const [showVolume, setShowVolume] = useState<boolean>(true);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
 
   useEffect(() => { setDraft(symbol); setSelected(null); }, [symbol]);
 
@@ -82,16 +84,19 @@ export default function AnalyzeScreen() {
       if (e.key === 'ArrowLeft') {
         const idx = watchlist.indexOf(symbol);
         const prev = idx > 0 ? watchlist[idx - 1] : watchlist[watchlist.length - 1];
-        if (prev) { tap(); setSymbol(prev); }
+        if (prev) { tap(); setSymbol(prev); setSelected(null); }
       } else if (e.key === 'ArrowRight') {
         const idx = watchlist.indexOf(symbol);
         const next = idx >= 0 && idx < watchlist.length - 1 ? watchlist[idx + 1] : watchlist[0];
-        if (next) { tap(); setSymbol(next); }
+        if (next) { tap(); setSymbol(next); setSelected(null); }
+      } else if (e.key === 'Escape' && isFullScreen) {
+        tap();
+        setIsFullScreen(false);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [symbol, watchlist, setSymbol]);
+  }, [symbol, watchlist, setSymbol, isFullScreen]);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top + 8;
   const bottomPad = Platform.OS === 'web' ? 118 : insets.bottom + 96;
@@ -176,10 +181,38 @@ export default function AnalyzeScreen() {
             onRetry={() => { void reload(); }}
           />
         ) : (
-          <Analysis data={data} range={range} setRange={setRange} selected={selected} setSelected={setSelected} />
+          <Analysis
+            data={data}
+            range={range}
+            setRange={setRange}
+            selected={selected}
+            setSelected={setSelected}
+            showVolume={showVolume}
+            setShowVolume={setShowVolume}
+            onOpenFullScreen={() => setIsFullScreen(true)}
+          />
         )}
         <Disclaimer />
       </ScrollView>
+
+      <FullScreenModal
+        visible={isFullScreen}
+        onClose={() => setIsFullScreen(false)}
+        symbol={symbol}
+        watchlist={watchlist}
+        onSelectSymbol={setSymbol}
+        data={data}
+        isLoading={q.isLoading}
+        isError={q.isError}
+        errorMessage={refreshError ?? loadErrorMessage(q.error)}
+        onRetry={() => { void reload(); }}
+        range={range}
+        setRange={setRange}
+        showVolume={showVolume}
+        setShowVolume={setShowVolume}
+        selected={selected}
+        setSelected={setSelected}
+      />
     </View>
   );
 }
@@ -196,18 +229,345 @@ function LoadingState() {
   );
 }
 
-function Analysis({ data, range, setRange, selected, setSelected }: {
-  data: StockAnalysis; range: Range; setRange: (r: Range) => void; selected: number | null; setSelected: (i: number | null) => void;
+function FullScreenModal({
+  visible,
+  onClose,
+  symbol,
+  watchlist,
+  onSelectSymbol,
+  data,
+  isLoading,
+  isError,
+  errorMessage,
+  onRetry,
+  range,
+  setRange,
+  showVolume,
+  setShowVolume,
+  selected,
+  setSelected,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  symbol: string;
+  watchlist: string[];
+  onSelectSymbol: (s: string) => void;
+  data: StockAnalysis | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  errorMessage: string | null;
+  onRetry: () => void;
+  range: Range;
+  setRange: (r: Range) => void;
+  showVolume: boolean;
+  setShowVolume: (v: boolean) => void;
+  selected: number | null;
+  setSelected: (i: number | null) => void;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const [showVolume, setShowVolume] = useState<boolean>(true);
-  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
+  const fullScreenHeight = Math.max(380, Math.min(620, windowHeight - (Platform.OS === 'web' ? 240 : insets.top + insets.bottom + 180)));
+
+  const currentIndex = watchlist.indexOf(symbol);
+  const prevIndex = currentIndex > 0 ? currentIndex - 1 : watchlist.length - 1;
+  const nextIndex = currentIndex >= 0 && currentIndex < watchlist.length - 1 ? currentIndex + 1 : 0;
+  const prevSymbol = watchlist.length > 0 ? watchlist[prevIndex] : symbol;
+  const nextSymbol = watchlist.length > 0 ? watchlist[nextIndex] : symbol;
+
+  const cyclePrev = () => {
+    if (prevSymbol) {
+      tap();
+      onSelectSymbol(prevSymbol);
+      setSelected(null);
+    }
+  };
+
+  const cycleNext = () => {
+    if (nextSymbol) {
+      tap();
+      onSelectSymbol(nextSymbol);
+      setSelected(null);
+    }
+  };
+
+  const { nearestSup, nearestRes } = useMemo(() => {
+    if (!data) return { nearestSup: null, nearestRes: null };
+    let s: { l: PriceLevel; i: number } | null = null;
+    let r: { l: PriceLevel; i: number } | null = null;
+    data.levels.forEach((l, i) => {
+      if (l.kind === 'support' && (!s || l.price > s.l.price)) s = { l, i };
+      if (l.kind === 'resistance' && (!r || l.price < r.l.price)) r = { l, i };
+    });
+    return { nearestSup: s as { l: PriceLevel; i: number } | null, nearestRes: r as { l: PriceLevel; i: number } | null };
+  }, [data]);
+
+  const sel = selected !== null && data ? data.levels[selected] : null;
+  const select = (i: number) => { tap(); setSelected(selected === i ? null : i); };
+  const up = data ? data.change >= 0 : true;
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      onRequestClose={onClose}
+      transparent={false}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: c.background,
+          paddingTop: Math.max(16, insets.top),
+          paddingBottom: Math.max(16, insets.bottom),
+          paddingHorizontal: 16,
+          gap: 10,
+        }}
+      >
+        {/* Top Info & Exit Bar */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: 10,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+          }}
+        >
+          <View style={{ gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+              <Text style={{ fontFamily: F.b, fontSize: 24, letterSpacing: -0.5, color: c.foreground }}>{symbol}</Text>
+              {data && (
+                <>
+                  <Text style={{ fontFamily: F.b, fontSize: 18, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
+                  <Text style={{ fontFamily: F.s, fontSize: 13, color: up ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+                    {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
+                  </Text>
+                </>
+              )}
+            </View>
+            {data?.extendedHours && (
+              <View testID="fullscreen-extended-hours" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
+                <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, backgroundColor: c.secondary, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+                  <Text style={{ fontFamily: F.s, fontSize: 10, color: c.mutedForeground }}>{data.extendedHours.label}</Text>
+                </View>
+                <Text style={{ fontFamily: F.b, fontSize: 12.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.extendedHours.price)}</Text>
+                <Text style={{ fontFamily: F.s, fontSize: 11.5, color: data.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+                  {data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.change)} ({data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.changePercent)}%)
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <Pressable
+            testID="exit-fullscreen-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Toggle back from full screen"
+            onPress={() => { tap(); onClose(); }}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              borderRadius: 8,
+              backgroundColor: c.secondary,
+              opacity: pressed ? 0.75 : 1,
+            })}
+          >
+            <Feather name="minimize-2" size={14} color={c.foreground} />
+            <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>Exit Full Screen</Text>
+          </Pressable>
+        </View>
+
+        {/* Portfolio Cycle Navigation Bar */}
+        {watchlist && watchlist.length > 0 && (
+          <View style={{ gap: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Pressable
+                testID="fullscreen-nav-prev"
+                accessibilityRole="button"
+                accessibilityLabel={`Previous stock in portfolio: ${prevSymbol}`}
+                onPress={cyclePrev}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  backgroundColor: c.secondary,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Feather name="chevron-left" size={15} color={c.foreground} />
+                <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>
+                  Prev: {prevSymbol}
+                </Text>
+              </Pressable>
+
+              <View testID="fullscreen-portfolio-pos" style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Feather name="briefcase" size={12} color={c.mutedForeground} />
+                <Text style={{ fontFamily: F.m, fontSize: 11.5, color: c.mutedForeground }}>
+                  {currentIndex >= 0 ? `${currentIndex + 1} of ${watchlist.length} in Portfolio` : `${watchlist.length} in Portfolio`}
+                </Text>
+              </View>
+
+              <Pressable
+                testID="fullscreen-nav-next"
+                accessibilityRole="button"
+                accessibilityLabel={`Next stock in portfolio: ${nextSymbol}`}
+                onPress={cycleNext}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  backgroundColor: c.secondary,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>
+                  Next: {nextSymbol}
+                </Text>
+                <Feather name="chevron-right" size={15} color={c.foreground} />
+              </Pressable>
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+              {watchlist.map((t) => {
+                const active = t === symbol;
+                return (
+                  <Pressable
+                    key={`fs-chip-${t}`}
+                    testID={`fullscreen-nav-chip-${t}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${t} in full screen`}
+                    onPress={() => {
+                      if (t !== symbol) {
+                        tap();
+                        onSelectSymbol(t);
+                        setSelected(null);
+                      }
+                    }}
+                    style={({ pressed }) => ({
+                      paddingHorizontal: 11,
+                      paddingVertical: 5,
+                      borderRadius: 14,
+                      backgroundColor: active ? c.primary : c.card,
+                      borderWidth: 1,
+                      borderColor: active ? c.primary : c.border,
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <Text style={{ fontFamily: active ? F.b : F.m, fontSize: 11.5, color: active ? c.primaryForeground : c.foreground }}>
+                      {t}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Full Screen Controls */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 200 }}>
+            <Segmented testID="range-filter-fullscreen" options={RANGES} value={range} onChange={setRange} />
+          </View>
+          <Pressable
+            testID="toggle-volume-fullscreen"
+            accessibilityRole="button"
+            accessibilityLabel={showVolume ? 'Hide volume overlay' : 'Show volume overlay'}
+            onPress={() => { tap(); setShowVolume(!showVolume); }}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              paddingHorizontal: 10,
+              paddingVertical: 7,
+              borderRadius: 9,
+              backgroundColor: showVolume ? c.primary : c.secondary,
+              opacity: pressed ? 0.75 : 1,
+            })}
+          >
+            <Feather name="bar-chart-2" size={13} color={showVolume ? c.primaryForeground : c.foreground} />
+            <Text style={{ fontFamily: F.s, fontSize: 11.5, color: showVolume ? c.primaryForeground : c.foreground }}>
+              Vol {showVolume ? 'ON' : 'OFF'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Content Body */}
+        {isLoading && !data ? (
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 12 }}>
+            <ActivityIndicator size="large" color={c.primary} />
+            <Text style={{ fontFamily: F.m, fontSize: 14, color: c.mutedForeground }}>
+              Loading {symbol} analysis…
+            </Text>
+          </View>
+        ) : isError || !data ? (
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12 }}>
+            <ErrorPanel
+              title={`Couldn't load ${symbol}`}
+              message={errorMessage ?? 'The server returned no usable daily-price data. Tap Retry to request fresh data.'}
+              onRetry={onRetry}
+            />
+          </View>
+        ) : (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+            <LevelChart
+              candles={data.candles}
+              levels={data.levels}
+              range={range}
+              selected={selected}
+              onSelect={select}
+              price={data.price}
+              showVolume={showVolume}
+              height={fullScreenHeight}
+            />
+            <ChartLegend showVolume={showVolume} />
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <NearestTile label="Nearest support" item={nearestSup} color={c.support} soft={c.supportSoft} onPress={select} />
+              <NearestTile label="Nearest resistance" item={nearestRes} color={c.resistance} soft={c.resistanceSoft} onPress={select} />
+            </View>
+
+            {sel && selected !== null && (
+              <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={`fs-${selected}`} />
+            )}
+          </ScrollView>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+function Analysis({
+  data,
+  range,
+  setRange,
+  selected,
+  setSelected,
+  showVolume,
+  setShowVolume,
+  onOpenFullScreen,
+}: {
+  data: StockAnalysis;
+  range: Range;
+  setRange: (r: Range) => void;
+  selected: number | null;
+  setSelected: (i: number | null) => void;
+  showVolume: boolean;
+  setShowVolume: (v: boolean) => void;
+  onOpenFullScreen: () => void;
+}) {
+  const c = useColors();
   const quote = valuationPrice(data);
   const up = data.change >= 0;
 
-  const fullScreenHeight = Math.max(380, Math.min(620, windowHeight - (Platform.OS === 'web' ? 210 : insets.top + insets.bottom + 150)));
   const { nearestSup, nearestRes } = useMemo(() => {
     let s: { l: PriceLevel; i: number } | null = null;
     let r: { l: PriceLevel; i: number } | null = null;
@@ -298,8 +658,8 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
               <Pressable
                 testID="toggle-fullscreen"
                 accessibilityRole="button"
-                accessibilityLabel={isFullScreen ? 'Exit full screen' : 'Expand graph to full screen'}
-                onPress={() => { tap(); setIsFullScreen(!isFullScreen); }}
+                accessibilityLabel="Expand graph to full screen"
+                onPress={() => { tap(); onOpenFullScreen(); }}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -307,13 +667,13 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
                   paddingHorizontal: 10,
                   paddingVertical: 7,
                   borderRadius: 9,
-                  backgroundColor: isFullScreen ? c.primary : c.secondary,
+                  backgroundColor: c.secondary,
                   opacity: pressed ? 0.75 : 1,
                 })}
               >
-                <Feather name={isFullScreen ? 'minimize-2' : 'maximize-2'} size={13} color={isFullScreen ? c.primaryForeground : c.foreground} />
-                <Text style={{ fontFamily: F.s, fontSize: 11.5, color: isFullScreen ? c.primaryForeground : c.foreground }}>
-                  {isFullScreen ? 'Exit Full' : 'Full Screen'}
+                <Feather name="maximize-2" size={13} color={c.foreground} />
+                <Text style={{ fontFamily: F.s, fontSize: 11.5, color: c.foreground }}>
+                  Full Screen
                 </Text>
               </Pressable>
             </View>
@@ -333,111 +693,6 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
           </Text>
         </Card>
       </FadeIn>
-
-      {/* Full Screen Graph Modal View */}
-      <Modal
-        visible={isFullScreen}
-        animationType="fade"
-        onRequestClose={() => setIsFullScreen(false)}
-        transparent={false}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: c.background,
-            paddingTop: Math.max(16, insets.top),
-            paddingBottom: Math.max(16, insets.bottom),
-            paddingHorizontal: 16,
-          }}
-        >
-          {/* Top Info & Exit Bar */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingBottom: 12,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderColor: c.border,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-              <Text style={{ fontFamily: F.b, fontSize: 22, color: c.foreground }}>{data.symbol}</Text>
-              <Text style={{ fontFamily: F.b, fontSize: 18, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
-              <Text style={{ fontFamily: F.s, fontSize: 13, color: up ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
-                {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
-              </Text>
-            </View>
-
-            <Pressable
-              testID="exit-fullscreen-btn"
-              accessibilityRole="button"
-              accessibilityLabel="Toggle back from full screen"
-              onPress={() => { tap(); setIsFullScreen(false); }}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 8,
-                backgroundColor: c.secondary,
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <Feather name="minimize-2" size={14} color={c.foreground} />
-              <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>Exit Full Screen</Text>
-            </Pressable>
-          </View>
-
-          {/* Full Screen Controls */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginVertical: 10 }}>
-            <View style={{ flex: 1, minWidth: 200 }}>
-              <Segmented testID="range-filter-fullscreen" options={RANGES} value={range} onChange={setRange} />
-            </View>
-            <Pressable
-              testID="toggle-volume-fullscreen"
-              accessibilityRole="button"
-              accessibilityLabel={showVolume ? 'Hide volume overlay' : 'Show volume overlay'}
-              onPress={() => { tap(); setShowVolume(!showVolume); }}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                paddingHorizontal: 10,
-                paddingVertical: 7,
-                borderRadius: 9,
-                backgroundColor: showVolume ? c.primary : c.secondary,
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <Feather name="bar-chart-2" size={13} color={showVolume ? c.primaryForeground : c.foreground} />
-              <Text style={{ fontFamily: F.s, fontSize: 11.5, color: showVolume ? c.primaryForeground : c.foreground }}>
-                Vol {showVolume ? 'ON' : 'OFF'}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Expanded Chart Canvas */}
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
-            <LevelChart
-              candles={data.candles}
-              levels={data.levels}
-              range={range}
-              selected={selected}
-              onSelect={select}
-              price={data.price}
-              showVolume={showVolume}
-              height={fullScreenHeight}
-            />
-            <ChartLegend showVolume={showVolume} />
-
-            {sel && selected !== null && (
-              <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={`fs-${selected}`} />
-            )}
-          </ScrollView>
-        </View>
-      </Modal>
 
       <FadeIn delay={140} style={{ flexDirection: 'row', gap: 10 }}>
         <NearestTile label="Nearest support" item={nearestSup} color={c.support} soft={c.supportSoft} onPress={select} />
