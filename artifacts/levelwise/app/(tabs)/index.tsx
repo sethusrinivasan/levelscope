@@ -538,6 +538,11 @@ function FullScreenModal({
             {sel && selected !== null && (
               <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={`fs-${selected}`} />
             )}
+
+            {/* Calendar & Significant Future Events towards bottom */}
+            <View testID="fullscreen-future-events" style={{ marginTop: 4 }}>
+              <FutureEventsCard symbol={symbol} />
+            </View>
           </ScrollView>
         )}
       </View>
