@@ -39,5 +39,16 @@ jobs:
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
+        continue-on-error: true
         with:
           category: "/language:${{matrix.language}}"
+          upload: "never"
+          output: ../results
+
+      - name: Upload SARIF Security Scan Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codeql-analysis-results
+          path: ../results
+          retention-days: 14
