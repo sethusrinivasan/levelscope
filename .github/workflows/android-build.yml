@@ -45,7 +45,7 @@ jobs:
           run_install: false
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -124,12 +124,8 @@ jobs:
           KEY_PASSWORD: ${{ steps.keystore.outputs.KEY_PASSWORD }}
         run: |
           cd artifacts/levelwise/android
-          cat << EOF >> gradle.properties
-          MYAPP_UPLOAD_STORE_FILE=$KEYSTORE_FILE
-          MYAPP_UPLOAD_KEY_ALIAS=$KEY_ALIAS
-          MYAPP_UPLOAD_STORE_PASSWORD=$KEYSTORE_PASSWORD
-          MYAPP_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD
-          EOF
+          printf "\nMYAPP_UPLOAD_STORE_FILE=%s\nMYAPP_UPLOAD_KEY_ALIAS=%s\nMYAPP_UPLOAD_STORE_PASSWORD=%s\nMYAPP_UPLOAD_KEY_PASSWORD=%s\n" \
+            "$KEYSTORE_FILE" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" >> gradle.properties
 
       - name: Build Amazon Appstore Universal APK
         shell: bash
