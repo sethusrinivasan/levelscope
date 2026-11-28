@@ -125,7 +125,7 @@ export function analyze(candles: Candle[]) {
         last.close < ema20 && ema20 < ema50 && ema50 < ema200 ? "Bearish" : "Mixed") as "Bullish" | "Bearish" | "Mixed",
     },
     methodology: [
-      "Market data provided by Yahoo Finance. Levelwise uses its own reproducible methodology to calculate technical indicators from Yahoo Finance's unadjusted daily OHLC bars; corporate actions can affect historical comparisons.",
+      "Market data provided by Yahoo Finance. LevelScope uses its own reproducible methodology to calculate technical indicators from Yahoo Finance's unadjusted daily OHLC bars; corporate actions can affect historical comparisons.",
       "Price is the latest available completed daily close, not an intraday quote. Change = latest close − preceding close; change % = 100 × change / preceding close. The current in-progress regular session is excluded when Yahoo supplies its session times.",
       "Swing candidates use all loaded daily history (two years, extended to five if fewer than 20 zones are found). A high must be strictly above the highs of the two bars on either side; a low must be strictly below the lows of those four bars. The last two bars cannot yet be confirmed swings. Older levels may be less relevant.",
       "Classic pivots use the daily bar immediately preceding the latest completed bar: P=(H+L+C)/3; S1=2P−H; R1=2P−L; S2=P−(H−L); R2=P+(H−L).",

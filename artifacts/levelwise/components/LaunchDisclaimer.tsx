@@ -9,7 +9,7 @@ type Access = 'review' | 'accepted' | 'declined';
 const SECTIONS = [
   {
     title: 'Yahoo Finance data access',
-    body: 'By accessing and using Levelwise, you are accessing stock market data supplied by Yahoo Finance through this app’s data service. Data may be delayed, inaccurate, incomplete or unavailable. Levelwise is independent and is not affiliated with, endorsed by or sponsored by Yahoo Finance. Third-party data is subject to its providers’ applicable terms.',
+    body: 'By accessing and using LevelScope, you are accessing stock market data supplied by Yahoo Finance through this app’s data service. Data may be delayed, inaccurate, incomplete or unavailable. LevelScope is independent and is not affiliated with, endorsed by or sponsored by Yahoo Finance. Third-party data is subject to its providers’ applicable terms.',
   },
   {
     title: 'Not financial advice',
@@ -39,7 +39,7 @@ export function LaunchDisclaimer({ children }: { children: React.ReactNode }) {
   const closeInstructions = android
     ? 'Disagreeing closes the app. If it remains visible, close it from your recent apps.'
     : Platform.OS === 'ios'
-      ? 'iPhone does not allow apps to close themselves. Disagreeing blocks access; close Levelwise from the app switcher.'
+      ? 'iPhone does not allow apps to close themselves. Disagreeing blocks access; close LevelScope from the app switcher.'
       : 'Browsers may not allow an app to close its tab. Disagreeing blocks access; close this tab or app preview.';
 
   const decline = () => {
@@ -71,7 +71,7 @@ export function LaunchDisclaimer({ children }: { children: React.ReactNode }) {
         }}
       >
         <View style={{ width: '100%', maxWidth: 660, alignSelf: 'center', gap: 16 }}>
-          <Text style={{ fontFamily: F.b, fontSize: 22, color: c.primary }}>Levelwise</Text>
+          <Text style={{ fontFamily: F.b, fontSize: 22, color: c.primary }}>LevelScope</Text>
           <Text accessibilityRole="header" testID="disclaimer-heading"
             style={{ fontFamily: F.b, fontSize: 27, lineHeight: 34, color: c.foreground }}>
             {declined ? 'App access is blocked' : 'Before you continue'}

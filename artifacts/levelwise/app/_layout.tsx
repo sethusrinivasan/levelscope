@@ -27,7 +27,7 @@ const apiOrigin =
 if (apiOrigin) {
   setBaseUrl(apiOrigin);
 } else if (Platform.OS !== 'web') {
-  setBaseUrl('https://levelwise.pages.dev');
+  setBaseUrl('https://levelscope.pages.dev');
 }
 
 SplashScreen.preventAutoHideAsync();

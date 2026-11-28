@@ -1,4 +1,4 @@
-# Levelwise
+# LevelScope
 
 [![CI Verification](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml)
 [![Build Android](https://github.com/sethusrinivasan/levelwise/actions/workflows/android-build.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/android-build.yml)
@@ -7,9 +7,9 @@
 [![Security Audit](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Levelwise** is an independent, transparent stock research application designed for **Android** (Google Play Store and Amazon Appstore) and **Web** (hostable serverlessly on Cloudflare Pages).
+**LevelScope** is an independent, transparent stock research application designed for **Android** (Google Play Store and Amazon Appstore) and **Web** (hostable serverlessly on Cloudflare Pages).
 
-Levelwise calculates support and resistance price ladders, dynamic tolerance zones, and confluence weights (1–4) using Yahoo Finance's unadjusted public daily feed. The entire application is built around transparent mathematics, honest data labeling, and client-side privacy with **zero accounts, zero ads, zero telemetry, and zero cloud databases**.
+LevelScope calculates support and resistance price ladders, dynamic tolerance zones, and confluence weights (1–4) using Yahoo Finance's unadjusted public daily feed. The entire application is built around transparent mathematics, honest data labeling, and client-side privacy with **zero accounts, zero ads, zero telemetry, and zero cloud databases**.
 
 ---
 
@@ -26,12 +26,13 @@ Levelwise calculates support and resistance price ladders, dynamic tolerance zon
   - Multi-currency portfolio valuation, daily gain/loss, and unrealized profit/loss.
   - UTF-8 CSV import (`Date,StockTicker,Quantity,PurchasePrice`) with preview and snapshot export.
 - **Native Android First-Class Experience**:
+  - Package ID: `com.levelscope.app`
   - Edge-to-edge layout, adaptive icon (`#09361c`), themed splash screen.
   - Hardware back button and Android gesture navigation support.
   - Scoped storage file picker (Storage Access Framework) requiring zero invasive permissions.
   - Responsive orientation: automatically follows portrait and landscape.
 - **Cloudflare Edge Web Architecture**:
-  - Fully hostable on Cloudflare Pages.
+  - Hostable on Cloudflare Pages (`https://levelscope.pages.dev`).
   - Edge Functions API (`functions/api/`) running in V8 isolates without cold starts.
   - Same-origin API routing with zero CORS issues.
 
@@ -44,6 +45,8 @@ levelwise/
 ├── .github/workflows/
 │   ├── android-build.yml       # Builds Google Play AAB & Amazon Appstore APK
 │   ├── cloudflare-deploy.yml   # Auto-deploys web frontend + edge functions to Cloudflare Pages
+│   ├── codeql.yml              # CodeQL semantic static security scanner
+│   ├── security.yml            # Gitleaks secret scanning & pnpm audit
 │   └── ci.yml                  # PR validation: tests, typechecks, and web build
 ├── artifacts/
 │   ├── levelwise/              # Cross-platform Expo React Native application
@@ -51,7 +54,7 @@ levelwise/
 │   │   ├── components/         # LevelChart, PriceLadder, WatchRow, HoldingEditor
 │   │   ├── assets/             # 1024x1024 icon, adaptive-icon, splash-icon
 │   │   ├── public/             # Cloudflare Pages _headers and _routes.json
-│   │   └── app.json            # Android package com.levelwise.app & web config
+│   │   └── app.json            # Android package com.levelscope.app & web config
 │   └── api-server/             # Optional Express 5 backend for local development
 ├── functions/api/              # Cloudflare Pages Functions (Edge API)
 │   ├── healthz.ts              # GET /api/healthz
@@ -72,12 +75,6 @@ levelwise/
 
 ## Getting Started
 
-### Prerequisites
-
-- **Node.js**: v20 or v22+
-- **pnpm**: v10.26+ (`corepack enable pnpm`)
-- **Android SDK & Java 17** (optional, for local native Android builds; GitHub Actions builds automatically)
-
 ### Installation
 
 ```bash
@@ -95,35 +92,23 @@ pnpm run typecheck
 
 ## Running Locally
 
-### 1. Web Version (via Cloudflare Wrangler)
-
 ```bash
-# Build the static web distribution
+# Build web assets and run the local multi-port server (ports 8788, 8081, 5000, 3000)
 pnpm run build:web
-
-# Run with Cloudflare Pages local emulator (static files + edge functions)
-npx wrangler pages dev artifacts/levelwise/dist --port 8788
+node scripts/dev-server.mjs
 ```
-Visit `http://localhost:8788` in your browser.
-
-### 2. Android App (via Expo)
-
-```bash
-# Start Expo development server
-cd artifacts/levelwise
-pnpm run android
-```
+Visit `http://localhost:8788` or `http://localhost:8081` in your browser.
 
 ---
 
 ## Publishing to Google Play Store & Amazon Appstore
 
-The included GitHub Actions workflow (`.github/workflows/android-build.yml`) automatically builds production-ready artifacts on every release tag or manual dispatch:
+The GitHub Actions workflow (`.github/workflows/android-build.yml`) automatically builds production-ready artifacts on every release tag or manual dispatch:
 
 | Store | Required Artifact | Output Location / CI Artifact |
 |---|---|---|
-| **Google Play Store** | Android App Bundle (`.aab`) | `build-artifacts/levelwise-google-play.aab` |
-| **Amazon Appstore** | Universal Standalone APK (`.apk`) | `build-artifacts/levelwise-amazon-appstore.apk` |
+| **Google Play Store** | Android App Bundle (`.aab`) | `build-artifacts/levelscope-google-play.aab` |
+| **Amazon Appstore** | Universal Standalone APK (`.apk`) | `build-artifacts/levelscope-amazon-appstore.apk` |
 
 - **Google Play Guide**: See [docs/ANDROID_PUBLISHING_GUIDE.md](docs/ANDROID_PUBLISHING_GUIDE.md) for step-by-step instructions on Console declarations, Play App Signing, and targetSdk 35 compliance.
 - **Amazon Appstore Guide**: See the Amazon section in [docs/ANDROID_PUBLISHING_GUIDE.md](docs/ANDROID_PUBLISHING_GUIDE.md) for Fire OS device targeting and APK upload.
@@ -134,16 +119,13 @@ The included GitHub Actions workflow (`.github/workflows/android-build.yml`) aut
 
 1. **Automatic Git Deployment**:
    - In Cloudflare Dashboard, go to **Workers & Pages** > **Connect to Git**.
+   - Project Name: `levelscope`
    - Build Command: `pnpm run build:web`
    - Build Output Directory: `artifacts/levelwise/dist`
+   - Production URL: `https://levelscope.pages.dev`
 2. **GitHub Actions Deployment**:
    - Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to your GitHub repository secrets.
-   - Pushes to `main` will automatically build and deploy via `.github/workflows/cloudflare-deploy.yml`.
-3. **Manual CLI**:
-   ```bash
-   pnpm run build:web
-   npx wrangler pages deploy artifacts/levelwise/dist --project-name=levelwise
-   ```
+   - Pushes to `main` automatically deploy via `.github/workflows/cloudflare-deploy.yml`.
 
 Detailed deployment instructions are in [docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md).
 
@@ -155,10 +137,4 @@ Detailed deployment instructions are in [docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md](do
 - [Android Publishing Guide (Google Play & Amazon Appstore)](docs/ANDROID_PUBLISHING_GUIDE.md)
 - [Cloudflare Pages Deployment Guide](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md)
 - [Technical Methodology & Math Formulas](docs/METHODOLOGY.md)
-- [Promotional Artwork & Store Assets](docs/marketing/thumbnails/README.md)
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE). Market data provided by Yahoo Finance public feed for educational technical analysis.
+- [Security Policy](SECURITY.md)

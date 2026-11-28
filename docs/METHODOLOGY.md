@@ -1,20 +1,20 @@
-# Levelwise Technical Methodology & Mathematical Formulas
+# LevelScope Technical Methodology & Mathematical Formulas
 
-Levelwise uses a transparent, explainable technical analysis model. Unlike black-box indicators or proprietary scoring, every level is computed strictly from unadjusted daily OHLCV bars provided by Yahoo Finance's public daily feed.
+LevelScope uses a transparent, explainable technical analysis model. Unlike black-box indicators or proprietary scoring, every level is computed strictly from unadjusted daily OHLCV bars provided by Yahoo Finance's public daily feed.
 
 ---
 
 ## 1. Data Feed & Market Session Rules
 
 1. **Daily Candlesticks**:
-   - Levelwise loads completed daily bars (typically 2 years, dynamically expanded to 5 years if fewer than 20 distinct zones are identified).
+   - LevelScope loads completed daily bars (typically 2 years, dynamically expanded to 5 years if fewer than 20 distinct zones are identified).
    - In-progress regular market sessions are excluded when Yahoo supplies session start and end times, preventing unconfirmed daily candles from distorting swing extremes.
 2. **Current Quotes vs. Daily Fallback**:
    - `price`: Latest completed daily close ($C_0$).
    - `change`: Latest close minus preceding completed close ($C_0 - C_{-1}$).
    - `marketPrice`: Regular market quote when available from Yahoo, explicitly marked with timestamp and currency.
 3. **Attribution**:
-   - All market data is credited to Yahoo Finance. Levelwise does not fabricate prices or hide delayed quotes.
+   - All market data is credited to Yahoo Finance. LevelScope does not fabricate prices or hide delayed quotes.
 
 ---
 

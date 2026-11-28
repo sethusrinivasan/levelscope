@@ -105,13 +105,13 @@ jobs:
           else
             echo "Generating automated release signing key for installable artifacts..."
             keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore \
-              -alias levelwise-release -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass levelwisepass -keypass levelwisepass \
-              -dname "CN=Levelwise, OU=Mobile, O=Levelwise, L=San Francisco, S=CA, C=US"
+              -alias levelscope-release -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass levelscopepass -keypass levelscopepass \
+              -dname "CN=LevelScope, OU=Mobile, O=LevelScope, L=San Francisco, S=CA, C=US"
             echo "KEYSTORE_FILE=release.keystore" >> $GITHUB_OUTPUT
-            echo "KEYSTORE_PASSWORD=levelwisepass" >> $GITHUB_OUTPUT
-            echo "KEY_ALIAS=levelwise-release" >> $GITHUB_OUTPUT
-            echo "KEY_PASSWORD=levelwisepass" >> $GITHUB_OUTPUT
+            echo "KEYSTORE_PASSWORD=levelscopepass" >> $GITHUB_OUTPUT
+            echo "KEY_ALIAS=levelscope-release" >> $GITHUB_OUTPUT
+            echo "KEY_PASSWORD=levelscopepass" >> $GITHUB_OUTPUT
           fi
 
       - name: Inject Signing Configuration into Gradle
@@ -143,16 +143,14 @@ jobs:
           cd artifacts/levelwise/android
           ./gradlew bundleRelease --no-daemon
 
-      - name: Sign APK (if unsigned) and align
+      - name: Sign APK and AAB
         shell: bash
         run: |
           cd artifacts/levelwise/android/app
           APK_DIR="build/outputs/apk/release"
-          # Find generated apk
           RAW_APK=$(find $APK_DIR -name "*.apk" | head -n 1)
           echo "Found APK: $RAW_APK"
           
-          # Check if already signed or sign with jarsigner
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore release.keystore \
             -storepass ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }} \
@@ -160,9 +158,8 @@ jobs:
             $RAW_APK ${{ steps.keystore.outputs.KEY_ALIAS }} || true
 
           mkdir -p ../../../build-artifacts
-          cp $RAW_APK ../../../build-artifacts/levelwise-amazon-appstore.apk
+          cp $RAW_APK ../../../build-artifacts/levelscope-amazon-appstore.apk
           
-          # Bundle AAB
           AAB_DIR="build/outputs/bundle/release"
           RAW_AAB=$(find $AAB_DIR -name "*.aab" | head -n 1)
           echo "Found AAB: $RAW_AAB"
@@ -172,21 +169,21 @@ jobs:
             -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
             $RAW_AAB ${{ steps.keystore.outputs.KEY_ALIAS }} || true
             
-          cp $RAW_AAB ../../../build-artifacts/levelwise-google-play.aab
+          cp $RAW_AAB ../../../build-artifacts/levelscope-google-play.aab
 
       - name: Upload Amazon Appstore APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: levelwise-amazon-appstore-apk
-          path: build-artifacts/levelwise-amazon-appstore.apk
+          name: levelscope-amazon-appstore-apk
+          path: build-artifacts/levelscope-amazon-appstore.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: levelwise-google-play-aab
-          path: build-artifacts/levelwise-google-play.aab
+          name: levelscope-google-play-aab
+          path: build-artifacts/levelscope-google-play.aab
           if-no-files-found: error
           retention-days: 30
 
@@ -195,6 +192,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build-artifacts/levelwise-amazon-appstore.apk
-            build-artifacts/levelwise-google-play.aab
+            build-artifacts/levelscope-amazon-appstore.apk
+            build-artifacts/levelscope-google-play.aab
           generate_release_notes: true

@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "Levelwise",
-    "slug": "levelwise",
+    "name": "LevelScope",
+    "slug": "levelscope",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "levelwise",
+    "scheme": "levelscope",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.levelwise.app"
+      "bundleIdentifier": "com.levelscope.app"
     },
     "android": {
-      "package": "com.levelwise.app",
+      "package": "com.levelscope.app",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",

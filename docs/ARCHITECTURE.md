@@ -1,6 +1,6 @@
-# Levelwise Architecture & System Design
+# LevelScope Architecture & System Design
 
-Levelwise is a cross-platform financial research application that computes technical support and resistance zones, confluence weights, and indicators from Yahoo Finance public daily market data. The app is designed with a **privacy-first, client-side persistence** architecture with zero account requirements, zero cloud database lock-in, and zero server dependencies.
+LevelScope is a cross-platform financial research application that computes technical support and resistance zones, confluence weights, and indicators from Yahoo Finance public daily market data. The app is designed with a **privacy-first, client-side persistence** architecture with zero account requirements, zero cloud database lock-in, and zero server dependencies.
 
 ```
 +-------------------------------------------------------------------------------+
@@ -50,7 +50,7 @@ Levelwise is a cross-platform financial research application that computes techn
 
 ## 1. Core Principles
 
-1. **Decoupled & Open**: Completely removed Replit-specific wrappers (`create-launch`, internal proxy headers, and container limits). The project now builds natively with standard Expo, Gradle, and Cloudflare Wrangler.
+1. **Decoupled & Open**: Completely removed Replit-specific wrappers (`create-launch`, internal proxy headers, and container limits). The project builds natively with standard Expo, Gradle, and Cloudflare Wrangler.
 2. **Deterministic Technical Analysis**: Every level and indicator is mathematically derived from daily OHLC bars. No subjective human calls or fabricated levels.
 3. **Local Privacy**: User watchlists, transaction histories, and portfolio cost bases remain on the user's device (`AsyncStorage` on native, `localStorage` on web). No account registration or external database needed.
 4. **Resilient Data Feed**: Directly interfaces with Yahoo Finance public chart endpoints (`query1` / `query2`), with automatic fallback from 2-year to 5-year history when fewer than 20 zones are discovered.
@@ -66,6 +66,8 @@ levelwise/
 │   └── workflows/
 │       ├── android-build.yml       # Automated AAB (Play Store) & APK (Amazon) pipeline
 │       ├── cloudflare-deploy.yml   # Continuous deployment to Cloudflare Pages
+│       ├── codeql.yml              # CodeQL security scanner
+│       ├── security.yml            # Gitleaks & dependency audit
 │       └── ci.yml                  # PR validation (tests, typecheck, builds)
 ├── artifacts/
 │   ├── levelwise/                  # Unified Expo React Native application
@@ -76,7 +78,7 @@ levelwise/
 │   │   ├── hooks/                  # Custom React hooks (colors, responsiveness)
 │   │   ├── lib/                    # Client portfolio, import/export adapters
 │   │   ├── public/                 # Static assets, _headers, _routes.json
-│   │   └── app.json                # First-class Android & Web Expo configuration
+│   │   └── app.json                # First-class Android (com.levelscope.app) & Web config
 │   └── api-server/                 # Express 5 development server
 ├── functions/                      # Cloudflare Pages Functions
 │   └── api/
@@ -91,20 +93,6 @@ levelwise/
 │   ├── api-spec/                   # OpenAPI 3.1.0 specifications
 │   └── api-zod/                    # Generated Zod validation schemas
 ├── docs/                           # Publishing, deployment & methodology docs
-├── wrangler.toml                   # Cloudflare Pages configuration
+├── wrangler.toml                   # Cloudflare Pages configuration (levelscope)
 └── package.json                    # Monorepo root scripts & pnpm workspace
 ```
-
----
-
-## 3. Technology Stack
-
-- **Mobile Framework**: Expo SDK 58, React Native 0.88, React 19, Expo Router 58
-- **Web Runtime**: Cloudflare Pages + Cloudflare Pages Functions (V8 edge isolates)
-- **State Management**: TanStack Query (React Query) with client-side 24-hour cache
-- **Graphics & Charts**: `react-native-svg` (vector-based candlestick & zone rendering)
-- **Persistence**: `@react-native-async-storage/async-storage`
-- **Build Systems**:
-  - Android: Gradle 8.13, Android SDK 35 (Android 15)
-  - Web: Metro Web Bundler + Expo Static Web Export
-  - Cloudflare: Wrangler CLI

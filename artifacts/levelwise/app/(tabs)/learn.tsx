@@ -74,10 +74,10 @@ export default function LearnScreen() {
         <Eyebrow>The math, shown</Eyebrow>
         <Text style={{ fontFamily: F.b, fontSize: 30, letterSpacing: -1, color: c.foreground, marginTop: 4 }}>Why a level matters</Text>
         <Text style={{ fontFamily: F.r, fontSize: 14.5, lineHeight: 22, color: c.mutedForeground, marginTop: 8 }}>
-          Every level in Levelwise can be traced back to a formula and a real daily candle. Market data is provided by Yahoo Finance; Levelwise calculates the indicators using the transparent methods explained below.
+          Every level in LevelScope can be traced back to a formula and a real daily candle. Market data is provided by Yahoo Finance; LevelScope calculates the indicators using the transparent methods explained below.
         </Text>
         <Text style={{ fontFamily: F.r, fontSize: 12.5, lineHeight: 19, color: c.mutedForeground, marginTop: 8 }}>
-          Wikipedia links open external background references. The formulas here describe Levelwise's implementation; its Weight score and clustering rules are app-specific.
+          Wikipedia links open external background references. The formulas here describe LevelScope's implementation; its Weight score and clustering rules are app-specific.
         </Text>
       </View>
 
