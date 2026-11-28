@@ -169,7 +169,7 @@ jobs:
           cp "$RAW_AAB" "$GITHUB_WORKSPACE/build-artifacts/levelscope-google-play.aab"
 
       - name: Upload Amazon Appstore APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: levelscope-amazon-appstore-apk
           path: build-artifacts/levelscope-amazon-appstore.apk
@@ -177,7 +177,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Google Play AAB Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: levelscope-google-play-aab
           path: build-artifacts/levelscope-google-play.aab
