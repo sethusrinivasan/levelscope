@@ -8,9 +8,26 @@
     "scheme": "levelwise",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": true,
+      "bundleIdentifier": "com.levelwise.app"
     },
-    "android": {},
+    "android": {
+      "package": "com.levelwise.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#09361c"
+      },
+      "splash": {
+        "image": "./assets/images/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#09361c"
+      },
+      "permissions": [
+        "INTERNET"
+      ],
+      "softwareKeyboardLayoutMode": "pan"
+    },
     "web": {
       "favicon": "./assets/images/icon.png",
       "output": "static"

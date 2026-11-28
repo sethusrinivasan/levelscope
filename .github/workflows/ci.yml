@@ -1,0 +1,46 @@
+name: CI Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Tests, Types & Web Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile=false
+
+      - name: Run Test Suites
+        run: pnpm run test
+
+      - name: Run Typechecks
+        run: pnpm run typecheck
+
+      - name: Verify Cloudflare Functions Types
+        run: npx tsc -p tsconfig.functions.json
+
+      - name: Verify Web Build
+        run: pnpm run build:web

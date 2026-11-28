@@ -5,16 +5,18 @@
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build:web": "pnpm --filter @workspace/levelwise run build:web",
+    "build:android": "pnpm --filter @workspace/levelwise run build:android",
+    "prebuild:android": "pnpm --filter @workspace/levelwise run prebuild:android",
+    "test": "pnpm --filter @workspace/levelwise run test",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./lib/**\" --filter \"./scripts\" --if-present run typecheck"
   },
   "private": true,
   "packageManager": "pnpm@10.26.1",
-  "dependencies": {
-    "@replit/connectors-sdk": "^0.7.0"
-  },
   "devDependencies": {
     "prettier": "^3.9.10",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "wrangler": "^4.169.0"
   }
 }

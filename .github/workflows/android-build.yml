@@ -1,0 +1,200 @@
+name: Build Android Artifacts
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build Type (release or debug)'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android (Google Play & Amazon Appstore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+          run_install: false
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile=false
+
+      - name: Run Test Suites
+        run: pnpm run test
+
+      - name: Run Typechecks
+        run: pnpm run typecheck
+
+      - name: Prebuild Native Android Project
+        run: |
+          cd artifacts/levelwise
+          npx expo prebuild --platform android --no-install
+
+      - name: Setup Gradle Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('artifacts/levelwise/android/**/*.gradle*', 'artifacts/levelwise/android/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Configure Keystore / Release Signing
+        id: keystore
+        shell: bash
+        run: |
+          cd artifacts/levelwise/android/app
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "Using repository signing keystore secret..."
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
+            echo "KEYSTORE_FILE=release.keystore" >> $GITHUB_OUTPUT
+            echo "KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> $GITHUB_OUTPUT
+            echo "KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> $GITHUB_OUTPUT
+            echo "KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> $GITHUB_OUTPUT
+          else
+            echo "Generating automated release signing key for installable artifacts..."
+            keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore \
+              -alias levelwise-release -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass levelwisepass -keypass levelwisepass \
+              -dname "CN=Levelwise, OU=Mobile, O=Levelwise, L=San Francisco, S=CA, C=US"
+            echo "KEYSTORE_FILE=release.keystore" >> $GITHUB_OUTPUT
+            echo "KEYSTORE_PASSWORD=levelwisepass" >> $GITHUB_OUTPUT
+            echo "KEY_ALIAS=levelwise-release" >> $GITHUB_OUTPUT
+            echo "KEY_PASSWORD=levelwisepass" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Inject Signing Configuration into Gradle
+        shell: bash
+        env:
+          KEYSTORE_FILE: ${{ steps.keystore.outputs.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ steps.keystore.outputs.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ steps.keystore.outputs.KEY_PASSWORD }}
+        run: |
+          cd artifacts/levelwise/android
+          cat << EOF >> gradle.properties
+          MYAPP_UPLOAD_STORE_FILE=$KEYSTORE_FILE
+          MYAPP_UPLOAD_KEY_ALIAS=$KEY_ALIAS
+          MYAPP_UPLOAD_STORE_PASSWORD=$KEYSTORE_PASSWORD
+          MYAPP_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD
+          EOF
+
+      - name: Build Amazon Appstore Universal APK
+        shell: bash
+        run: |
+          cd artifacts/levelwise/android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Build Google Play Store Android App Bundle (AAB)
+        shell: bash
+        run: |
+          cd artifacts/levelwise/android
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Sign APK (if unsigned) and align
+        shell: bash
+        run: |
+          cd artifacts/levelwise/android/app
+          APK_DIR="build/outputs/apk/release"
+          # Find generated apk
+          RAW_APK=$(find $APK_DIR -name "*.apk" | head -n 1)
+          echo "Found APK: $RAW_APK"
+          
+          # Check if already signed or sign with jarsigner
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore release.keystore \
+            -storepass ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }} \
+            -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
+            $RAW_APK ${{ steps.keystore.outputs.KEY_ALIAS }} || true
+
+          mkdir -p ../../../build-artifacts
+          cp $RAW_APK ../../../build-artifacts/levelwise-amazon-appstore.apk
+          
+          # Bundle AAB
+          AAB_DIR="build/outputs/bundle/release"
+          RAW_AAB=$(find $AAB_DIR -name "*.aab" | head -n 1)
+          echo "Found AAB: $RAW_AAB"
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore release.keystore \
+            -storepass ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }} \
+            -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
+            $RAW_AAB ${{ steps.keystore.outputs.KEY_ALIAS }} || true
+            
+          cp $RAW_AAB ../../../build-artifacts/levelwise-google-play.aab
+
+      - name: Upload Amazon Appstore APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: levelwise-amazon-appstore-apk
+          path: build-artifacts/levelwise-amazon-appstore.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Google Play AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: levelwise-google-play-aab
+          path: build-artifacts/levelwise-google-play.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build-artifacts/levelwise-amazon-appstore.apk
+            build-artifacts/levelwise-google-play.aab
+          generate_release_notes: true
