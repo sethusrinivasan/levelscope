@@ -5,9 +5,9 @@ import type { Candle, PriceLevel } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { F, fmt } from '@/components/ui';
 
-export const RANGES = ['1M', '3M', '6M', '1Y'] as const;
+export const RANGES = ['1W', '1M', '3M', '6M', '1Y'] as const;
 export type Range = (typeof RANGES)[number];
-const SESSIONS: Record<Range, number> = { '1M': 21, '3M': 63, '6M': 126, '1Y': 252 };
+const SESSIONS: Record<Range, number> = { '1W': 5, '1M': 21, '3M': 63, '6M': 126, '1Y': 252 };
 
 function emaSeries(closes: number[], n: number): (number | null)[] {
   const out: (number | null)[] = closes.map(() => null);
@@ -37,6 +37,7 @@ export function LevelChart({
   selected,
   onSelect,
   price,
+  showVolume = true,
 }: {
   candles: Candle[];
   levels: PriceLevel[];
@@ -44,6 +45,7 @@ export function LevelChart({
   selected: number | null;
   onSelect: (i: number) => void;
   price: number;
+  showVolume?: boolean;
 }) {
   const c = useColors();
   const [w, setW] = useState<number>(0);
@@ -72,6 +74,7 @@ export function LevelChart({
 
   if (!candles.length) return null;
   const { view, start, lo, hi, e } = data;
+  const maxVol = useMemo(() => Math.max(1, ...view.map((k) => k.volume || 0)), [view]);
   const plotW = Math.max(1, w - padR);
   const plotH = H - padT - padB;
   const y = (p: number) => padT + ((hi - p) / (hi - lo)) * plotH;
@@ -93,6 +96,27 @@ export function LevelChart({
   const visibleLevels = levels
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => l.price >= lo && l.price <= hi);
+
+  // Identify nearest support and resistance levels to price (at least 3 nearest on both sides)
+  const supportLevels = useMemo(() => {
+    return levels
+      .filter((l) => l.kind === 'support' || l.price < price)
+      .sort((a, b) => Math.abs(a.price - price) - Math.abs(b.price - price));
+  }, [levels, price]);
+
+  const resistanceLevels = useMemo(() => {
+    return levels
+      .filter((l) => l.kind === 'resistance' || l.price > price)
+      .sort((a, b) => Math.abs(a.price - price) - Math.abs(b.price - price));
+  }, [levels, price]);
+
+  // Color code from lighter to darker (rank 0 = nearest, rank 1 = mid, rank 2 = furthest)
+  const supFills = ['rgba(46, 125, 107, 0.12)', 'rgba(46, 125, 107, 0.24)', 'rgba(46, 125, 107, 0.38)'];
+  const supStrokes = ['rgba(46, 125, 107, 0.55)', 'rgba(46, 125, 107, 0.80)', 'rgba(28, 85, 72, 0.98)'];
+
+  const resFills = ['rgba(176, 74, 54, 0.12)', 'rgba(176, 74, 54, 0.24)', 'rgba(176, 74, 54, 0.38)'];
+  const resStrokes = ['rgba(176, 74, 54, 0.55)', 'rgba(176, 74, 54, 0.80)', 'rgba(135, 40, 24, 0.98)'];
+
   const first = view[0]?.date ?? '';
   const last = view[view.length - 1]?.date ?? '';
 
@@ -144,32 +168,93 @@ export function LevelChart({
           ))}
           {visibleLevels.map(({ l, i }) => {
             const on = selected === i;
-            const col = l.kind === 'support' ? c.support : c.resistance;
+            const isSup = l.kind === 'support' || l.price < price;
+            const rank = isSup ? supportLevels.indexOf(l) : resistanceLevels.indexOf(l);
+            const actualRank = rank >= 0 ? rank : isSup ? supportLevels.findIndex((x) => x.price === l.price) : resistanceLevels.findIndex((x) => x.price === l.price);
+            const cleanRank = actualRank >= 0 ? actualRank : 0;
+            const isNearest3 = cleanRank < 3;
+            const shadeIdx = Math.min(2, cleanRank);
+
+            const bandFill = on ? c.highlightSoft : (isSup ? supFills[shadeIdx] : resFills[shadeIdx]);
+            const bandStroke = on ? c.highlight : (isSup ? supStrokes[shadeIdx] : resStrokes[shadeIdx]);
+
+            const topY = y(Math.max(l.high, l.price));
+            const botY = y(Math.min(l.low, l.price));
+            const spanH = Math.max(0, botY - topY);
+            const minH = isNearest3 ? 7 : 4;
+            const bandH = Math.max(minH, spanH);
+            const bandY = topY - (bandH - spanH) / 2;
+            const labelTag = isNearest3 ? `${isSup ? 'S' : 'R'}${cleanRank + 1}` : null;
+
             return (
               <React.Fragment key={`lv${i}`}>
-                {on && (
-                  <Rect
-                    x={0}
-                    width={plotW}
-                    y={y(l.high)}
-                    height={Math.max(2, y(l.low) - y(l.high))}
-                    fill={c.highlightSoft}
-                    opacity={0.85}
-                  />
-                )}
+                {/* Horizontal Band Rect */}
+                <Rect
+                  x={0}
+                  width={plotW}
+                  y={bandY}
+                  height={bandH}
+                  fill={bandFill}
+                  opacity={on ? 0.9 : 0.85}
+                />
+                {/* Center Level Line */}
                 <Line
                   x1={0}
                   x2={plotW}
                   y1={y(l.price)}
                   y2={y(l.price)}
-                  stroke={on ? c.highlight : col}
-                  strokeWidth={on ? 2 : 1}
-                  strokeDasharray={on ? undefined : '4,4'}
-                  opacity={selected === null || on ? 0.95 : 0.4}
+                  stroke={bandStroke}
+                  strokeWidth={on ? 2 : isNearest3 ? 1.4 : 1}
+                  strokeDasharray={on ? undefined : isNearest3 ? '6,3' : '3,3'}
+                  opacity={selected === null || on ? 0.95 : 0.55}
                 />
+                {/* Axis Tag indicator */}
+                {labelTag && (
+                  <SvgText
+                    x={plotW + 3}
+                    y={y(l.price) + 3}
+                    fontSize={8.5}
+                    fontWeight="bold"
+                    fill={bandStroke}
+                  >
+                    {labelTag}
+                  </SvgText>
+                )}
               </React.Fragment>
             );
           })}
+          {/* Volume Graph Overlay */}
+          {showVolume && maxVol > 0 && (
+            <React.Fragment key="volume-overlay">
+              {view.map((k, i) => {
+                const vol = k.volume || 0;
+                if (vol <= 0) return null;
+                const volH = Math.max(1.5, (vol / maxVol) * (plotH * 0.26));
+                const volY = padT + plotH - volH;
+                const upDay = k.close >= k.open;
+                const volCol = upDay ? 'rgba(46, 125, 107, 0.35)' : 'rgba(176, 74, 54, 0.35)';
+                return (
+                  <Rect
+                    key={`v${i}`}
+                    x={x(i) - bw / 2}
+                    y={volY}
+                    width={bw}
+                    height={volH}
+                    fill={volCol}
+                  />
+                );
+              })}
+              <SvgText
+                x={4}
+                y={padT + plotH - (plotH * 0.26) - 4}
+                fontSize={8.5}
+                fill={c.mutedForeground}
+                opacity={0.65}
+              >
+                Vol (peak {fmtVol(maxVol)})
+              </SvgText>
+            </React.Fragment>
+          )}
           {view.map((k, i) => {
             const up = k.close >= k.open;
             const col = up ? c.support : c.resistance;
@@ -394,17 +479,15 @@ const styles = {
   },
 };
 
-export function ChartLegend() {
+export function ChartLegend({ showVolume = true }: { showVolume?: boolean }) {
   const c = useColors();
   const items = [
     { l: 'EMA20', col: c.ema20 },
     { l: 'EMA50', col: c.ema50 },
     { l: 'EMA200', col: c.ema200 },
-    { l: 'Support', col: c.support },
-    { l: 'Resistance', col: c.resistance },
   ];
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
       {items.map((i) => (
         <View key={i.l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <View style={{ width: 12, height: 2.5, borderRadius: 2, backgroundColor: i.col }} />
@@ -413,6 +496,39 @@ export function ChartLegend() {
           </Text>
         </View>
       ))}
+
+      {/* Resistance 3-level graduated legend */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <View style={{ flexDirection: 'row', gap: 2 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 2, backgroundColor: 'rgba(176, 74, 54, 0.45)' }} />
+          <View style={{ width: 6, height: 6, borderRadius: 2, backgroundColor: 'rgba(176, 74, 54, 0.75)' }} />
+          <View style={{ width: 6, height: 6, borderRadius: 2, backgroundColor: 'rgba(135, 40, 24, 0.98)' }} />
+        </View>
+        <Text style={{ fontFamily: F.m, fontSize: 11, color: c.resistance }}>
+          Resistance (R1 near → R3 far)
+        </Text>
+      </View>
+
+      {/* Support 3-level graduated legend */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <View style={{ flexDirection: 'row', gap: 2 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 2, backgroundColor: 'rgba(46, 125, 107, 0.45)' }} />
+          <View style={{ width: 6, height: 6, borderRadius: 2, backgroundColor: 'rgba(46, 125, 107, 0.75)' }} />
+          <View style={{ width: 6, height: 6, borderRadius: 2, backgroundColor: 'rgba(28, 85, 72, 0.98)' }} />
+        </View>
+        <Text style={{ fontFamily: F.m, fontSize: 11, color: c.support }}>
+          Support (S1 near → S3 far)
+        </Text>
+      </View>
+
+      {showVolume && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: 'rgba(46, 125, 107, 0.5)' }} />
+          <Text style={{ fontFamily: F.m, fontSize: 11, color: c.mutedForeground }}>
+            Volume (overlay)
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

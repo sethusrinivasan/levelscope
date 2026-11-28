@@ -19,6 +19,10 @@ function NativeTabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'bookmark', selected: 'bookmark.fill' }} />
         <NativeTabs.Trigger.Label>Watchlist</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="portfolio">
+        <NativeTabs.Trigger.Icon sf={{ default: 'briefcase', selected: 'briefcase.fill' }} />
+        <NativeTabs.Trigger.Label>Portfolio</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="learn">
         <NativeTabs.Trigger.Icon sf={{ default: 'function', selected: 'function' }} />
         <NativeTabs.Trigger.Label>Learn</NativeTabs.Trigger.Label>
@@ -30,6 +34,7 @@ function NativeTabLayout() {
 const TABS: { name: string; title: string; sf: string; feather: keyof typeof Feather.glyphMap }[] = [
   { name: 'index', title: 'Analyze', sf: 'chart.xyaxis.line', feather: 'activity' },
   { name: 'watchlist', title: 'Watchlist', sf: 'bookmark', feather: 'bookmark' },
+  { name: 'portfolio', title: 'Portfolio', sf: 'briefcase', feather: 'briefcase' },
   { name: 'learn', title: 'Learn', sf: 'function', feather: 'book-open' },
 ];
 

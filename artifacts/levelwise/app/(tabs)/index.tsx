@@ -32,7 +32,7 @@ function loadErrorMessage(error: unknown): string {
 export default function AnalyzeScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { symbol, setSymbol, isSaved, add, ready } = useApp();
+  const { symbol, setSymbol, watchlist, isSaved, add, ready } = useApp();
   const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const addTicker = async (raw: string) => {
@@ -71,6 +71,26 @@ export default function AnalyzeScreen() {
     }
   };
   const data = useMemo(() => q.data ? currentAnalysis(q.data) : undefined, [q.data]);
+
+  // Navigate next/previous stocks with arrow keys on web without leaving the page
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !watchlist?.length) return;
+    const handleKey = (e: any) => {
+      const activeTag = (document?.activeElement?.tagName ?? '').toUpperCase();
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') {
+        const idx = watchlist.indexOf(symbol);
+        const prev = idx > 0 ? watchlist[idx - 1] : watchlist[watchlist.length - 1];
+        if (prev) { tap(); setSymbol(prev); }
+      } else if (e.key === 'ArrowRight') {
+        const idx = watchlist.indexOf(symbol);
+        const next = idx >= 0 && idx < watchlist.length - 1 ? watchlist[idx + 1] : watchlist[0];
+        if (next) { tap(); setSymbol(next); }
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [symbol, watchlist, setSymbol]);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top + 8;
   const bottomPad = Platform.OS === 'web' ? 118 : insets.bottom + 96;
@@ -146,6 +166,8 @@ export default function AnalyzeScreen() {
 
         <PortfolioSummary />
 
+        <PortfolioNavigator symbol={symbol} watchlist={watchlist} onSelect={setSymbol} />
+
         {q.isLoading ? <LoadingState /> : q.isError || !data ? (
           <ErrorPanel
             title={`Couldn't load ${symbol}`}
@@ -177,6 +199,7 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
   data: StockAnalysis; range: Range; setRange: (r: Range) => void; selected: number | null; setSelected: (i: number | null) => void;
 }) {
   const c = useColors();
+  const [showVolume, setShowVolume] = useState<boolean>(true);
   const quote = valuationPrice(data);
   const up = data.change >= 0;
   const { nearestSup, nearestRes } = useMemo(() => {
@@ -188,6 +211,19 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
     });
     return { nearestSup: s as { l: PriceLevel; i: number } | null, nearestRes: r as { l: PriceLevel; i: number } | null };
   }, [data.levels]);
+
+  const { supportBands, resistanceBands } = useMemo(() => {
+    const sups = data.levels
+      .filter((l) => l.kind === 'support' || l.price < data.price)
+      .sort((a, b) => Math.abs(a.price - data.price) - Math.abs(b.price - data.price))
+      .slice(0, 3);
+    const res = data.levels
+      .filter((l) => l.kind === 'resistance' || l.price > data.price)
+      .sort((a, b) => Math.abs(a.price - data.price) - Math.abs(b.price - data.price))
+      .slice(0, 3);
+    return { supportBands: sups, resistanceBands: res };
+  }, [data.levels, data.price]);
+
   const sel = selected !== null ? data.levels[selected] : null;
   const select = (i: number) => { tap(); setSelected(selected === i ? null : i); };
 
@@ -214,9 +250,42 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
 
       <FadeIn delay={80}>
         <Card style={{ paddingHorizontal: 12, gap: 12 }}>
-          <Segmented testID="range-filter" options={RANGES} value={range} onChange={setRange} />
-          <LevelChart candles={data.candles} levels={data.levels} range={range} selected={selected} onSelect={select} price={data.price} />
-          <ChartLegend />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <View style={{ flex: 1, minWidth: 200 }}>
+              <Segmented testID="range-filter" options={RANGES} value={range} onChange={setRange} />
+            </View>
+            <Pressable
+              testID="toggle-volume"
+              accessibilityRole="button"
+              accessibilityLabel={showVolume ? 'Hide volume overlay' : 'Show volume overlay'}
+              onPress={() => { tap(); setShowVolume(!showVolume); }}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                borderRadius: 9,
+                backgroundColor: showVolume ? c.primary : c.secondary,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Feather name="bar-chart-2" size={13} color={showVolume ? c.primaryForeground : c.foreground} />
+              <Text style={{ fontFamily: F.s, fontSize: 11.5, color: showVolume ? c.primaryForeground : c.foreground }}>
+                Vol {showVolume ? 'ON' : 'OFF'}
+              </Text>
+            </Pressable>
+          </View>
+          <LevelChart
+            candles={data.candles}
+            levels={data.levels}
+            range={range}
+            selected={selected}
+            onSelect={select}
+            price={data.price}
+            showVolume={showVolume}
+          />
+          <ChartLegend showVolume={showVolume} />
           <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 16, color: c.mutedForeground }}>
             Range only changes what you see. Levels and indicators are always computed on the full {data.candles.length}-session history.
           </Text>
@@ -226,6 +295,17 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
       <FadeIn delay={140} style={{ flexDirection: 'row', gap: 10 }}>
         <NearestTile label="Nearest support" item={nearestSup} color={c.support} soft={c.supportSoft} onPress={select} />
         <NearestTile label="Nearest resistance" item={nearestRes} color={c.resistance} soft={c.resistanceSoft} onPress={select} />
+      </FadeIn>
+
+      {/* Dedicated 3-Level Support & Resistance Horizontal Bands Card */}
+      <FadeIn delay={170}>
+        <HorizontalBandsCard
+          supportBands={supportBands}
+          resistanceBands={resistanceBands}
+          currentPrice={data.price}
+          levels={data.levels}
+          onSelect={select}
+        />
       </FadeIn>
 
       {sel && selected !== null && <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={selected} />}
@@ -369,3 +449,297 @@ const styles = {
   statValue: (col: string) => ({ fontFamily: F.b, fontSize: 26, color: col }),
   statNote: (col: string) => ({ fontFamily: F.r, fontSize: 11, lineHeight: 15, color: col }),
 };
+
+function PortfolioNavigator({
+  symbol,
+  watchlist,
+  onSelect,
+}: {
+  symbol: string;
+  watchlist: string[];
+  onSelect: (s: string) => void;
+}) {
+  const c = useColors();
+  if (!watchlist || watchlist.length === 0) return null;
+  const currentIndex = watchlist.indexOf(symbol);
+  const prevIndex = currentIndex > 0 ? currentIndex - 1 : watchlist.length - 1;
+  const nextIndex = currentIndex >= 0 && currentIndex < watchlist.length - 1 ? currentIndex + 1 : 0;
+  const prevSymbol = watchlist[prevIndex];
+  const nextSymbol = watchlist[nextIndex];
+
+  return (
+    <Card style={{ padding: 10, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Pressable
+          testID="portfolio-nav-prev"
+          accessibilityRole="button"
+          accessibilityLabel={`Previous stock in portfolio: ${prevSymbol}`}
+          onPress={() => { tap(); onSelect(prevSymbol); }}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingVertical: 6,
+            paddingHorizontal: 10,
+            borderRadius: 8,
+            backgroundColor: c.secondary,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Feather name="chevron-left" size={15} color={c.foreground} />
+          <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>
+            Prev: {prevSymbol}
+          </Text>
+        </Pressable>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <Feather name="briefcase" size={12} color={c.mutedForeground} />
+          <Text style={{ fontFamily: F.m, fontSize: 11.5, color: c.mutedForeground }}>
+            {currentIndex >= 0 ? `${currentIndex + 1} of ${watchlist.length} in Portfolio` : `${watchlist.length} in Portfolio`}
+          </Text>
+        </View>
+
+        <Pressable
+          testID="portfolio-nav-next"
+          accessibilityRole="button"
+          accessibilityLabel={`Next stock in portfolio: ${nextSymbol}`}
+          onPress={() => { tap(); onSelect(nextSymbol); }}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingVertical: 6,
+            paddingHorizontal: 10,
+            borderRadius: 8,
+            backgroundColor: c.secondary,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>
+            Next: {nextSymbol}
+          </Text>
+          <Feather name="chevron-right" size={15} color={c.foreground} />
+        </Pressable>
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+        {watchlist.map((t) => {
+          const active = t === symbol;
+          return (
+            <Pressable
+              key={t}
+              testID={`portfolio-nav-chip-${t}`}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${t}`}
+              onPress={() => { tap(); onSelect(t); }}
+              style={({ pressed }) => ({
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 16,
+                backgroundColor: active ? c.primary : c.card,
+                borderWidth: 1,
+                borderColor: active ? c.primary : c.border,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: active ? F.b : F.m, fontSize: 12, color: active ? c.primaryForeground : c.foreground }}>
+                {t}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </Card>
+  );
+}
+
+function HorizontalBandsCard({
+  supportBands,
+  resistanceBands,
+  currentPrice,
+  levels,
+  onSelect,
+}: {
+  supportBands: PriceLevel[];
+  resistanceBands: PriceLevel[];
+  currentPrice: number;
+  levels: PriceLevel[];
+  onSelect: (index: number) => void;
+}) {
+  const c = useColors();
+
+  // Color code from lighter to darker (index 0 = nearest/lighter, index 2 = furthest/darker)
+  const resTheme = [
+    { bg: 'rgba(176, 74, 54, 0.12)', border: 'rgba(176, 74, 54, 0.50)', text: '#d9534f' },
+    { bg: 'rgba(176, 74, 54, 0.24)', border: 'rgba(176, 74, 54, 0.75)', text: '#c9302c' },
+    { bg: 'rgba(176, 74, 54, 0.38)', border: 'rgba(135, 40, 24, 0.98)', text: '#a91b0d' },
+  ];
+
+  const supTheme = [
+    { bg: 'rgba(46, 125, 107, 0.12)', border: 'rgba(46, 125, 107, 0.50)', text: '#3c9d87' },
+    { bg: 'rgba(46, 125, 107, 0.24)', border: 'rgba(46, 125, 107, 0.75)', text: '#2e7d6b' },
+    { bg: 'rgba(46, 125, 107, 0.38)', border: 'rgba(28, 85, 72, 0.98)', text: '#1b5e50' },
+  ];
+
+  // Resistance displayed descending from furthest (R3) down to nearest (R1)
+  const resReversed = [...resistanceBands].map((band, idx) => ({ band, rank: idx })).reverse();
+
+  return (
+    <Card style={{ gap: 10, padding: 14 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Text style={styles.h2(c.foreground)}>Nearest Support & Resistance Bands</Text>
+        <Text style={{ fontFamily: F.m, fontSize: 11.5, color: c.mutedForeground }}>
+          3 levels each side · Lighter to darker
+        </Text>
+      </View>
+
+      {/* Resistance Levels (Top / Red: R3 far, R2 mid, R1 near) */}
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontFamily: F.s, fontSize: 10.5, letterSpacing: 0.8, color: c.resistance, textTransform: 'uppercase' }}>
+          Resistance (Ceiling)
+        </Text>
+        {resReversed.length > 0 ? (
+          resReversed.map(({ band, rank }) => {
+            const theme = resTheme[Math.min(2, rank)];
+            const dist = band.price - currentPrice;
+            const distPct = currentPrice > 0 ? (dist / currentPrice) * 100 : 0;
+            const originalIdx = levels.indexOf(band);
+            return (
+              <Pressable
+                key={`res-band-${band.price}-${rank}`}
+                testID={`band-res-${rank + 1}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Inspect Resistance R${rank + 1} at ${fmt(band.price)}`}
+                onPress={() => originalIdx >= 0 && onSelect(originalIdx)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: theme.bg,
+                  borderLeftWidth: 4,
+                  borderLeftColor: theme.border,
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 10,
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: theme.border }}>
+                    <Text style={{ fontFamily: F.b, fontSize: 10.5, color: '#ffffff' }}>
+                      R{rank + 1}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: F.b, fontSize: 14, color: c.foreground, fontVariant: ['tabular-nums'] }}>
+                    {fmt(band.price)}
+                  </Text>
+                  <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                    Band: {fmt(band.low)} – {fmt(band.high)}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontFamily: F.s, fontSize: 12, color: theme.text, fontVariant: ['tabular-nums'] }}>
+                    +{fmt(dist)} (+{fmt(distPct, 2)}%)
+                  </Text>
+                  <Text style={{ fontFamily: F.r, fontSize: 10, color: c.mutedForeground }}>
+                    Weight {band.confluence}/4
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })
+        ) : (
+          <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, paddingVertical: 4 }}>
+            No resistance levels found above current price
+          </Text>
+        )}
+      </View>
+
+      {/* Current Price Marker */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: c.ink,
+          borderRadius: 8,
+          paddingVertical: 6,
+          paddingHorizontal: 12,
+          marginVertical: 2,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.highlight }} />
+          <Text style={{ fontFamily: F.s, fontSize: 12, color: c.primaryForeground }}>
+            Current Price
+          </Text>
+        </View>
+        <Text style={{ fontFamily: F.b, fontSize: 15, color: c.primaryForeground, fontVariant: ['tabular-nums'] }}>
+          {fmt(currentPrice)}
+        </Text>
+      </View>
+
+      {/* Support Levels (Bottom / Green: S1 near, S2 mid, S3 far) */}
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontFamily: F.s, fontSize: 10.5, letterSpacing: 0.8, color: c.support, textTransform: 'uppercase' }}>
+          Support (Floor)
+        </Text>
+        {supportBands.length > 0 ? (
+          supportBands.map((band, rank) => {
+            const theme = supTheme[Math.min(2, rank)];
+            const dist = currentPrice - band.price;
+            const distPct = currentPrice > 0 ? (dist / currentPrice) * 100 : 0;
+            const originalIdx = levels.indexOf(band);
+            return (
+              <Pressable
+                key={`sup-band-${band.price}-${rank}`}
+                testID={`band-sup-${rank + 1}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Inspect Support S${rank + 1} at ${fmt(band.price)}`}
+                onPress={() => originalIdx >= 0 && onSelect(originalIdx)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: theme.bg,
+                  borderLeftWidth: 4,
+                  borderLeftColor: theme.border,
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 10,
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: theme.border }}>
+                    <Text style={{ fontFamily: F.b, fontSize: 10.5, color: '#ffffff' }}>
+                      S{rank + 1}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: F.b, fontSize: 14, color: c.foreground, fontVariant: ['tabular-nums'] }}>
+                    {fmt(band.price)}
+                  </Text>
+                  <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                    Band: {fmt(band.low)} – {fmt(band.high)}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontFamily: F.s, fontSize: 12, color: theme.text, fontVariant: ['tabular-nums'] }}>
+                    -{fmt(dist)} (-{fmt(distPct, 2)}%)
+                  </Text>
+                  <Text style={{ fontFamily: F.r, fontSize: 10, color: c.mutedForeground }}>
+                    Weight {band.confluence}/4
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })
+        ) : (
+          <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, paddingVertical: 4 }}>
+            No support levels found below current price
+          </Text>
+        )}
+      </View>
+    </Card>
+  );
+}
