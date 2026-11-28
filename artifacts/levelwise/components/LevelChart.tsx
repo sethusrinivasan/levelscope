@@ -13,6 +13,19 @@ export interface CandlePattern {
   url: string;
 }
 
+/**
+ * Detects common single- and multi-bar Japanese candlestick patterns.
+ * Identifies:
+ * - Doji, Dragonfly Doji, Gravestone Doji (market indecision / inflection)
+ * - Bullish & Bearish Engulfing (decisive momentum reversals)
+ * - Hammer & Hanging Man (exhaustion / aggressive dip buying)
+ * - Shooting Star & Inverted Hammer (overhead supply rejection)
+ * - Bullish & Bearish Marubozu (strong full-body conviction)
+ * - Spinning Top (equilibrium / consolidation)
+ *
+ * Returns structured metadata with pattern name, category, explanation (insight),
+ * technical expectation, and reference link to Investopedia.
+ */
 export function detectCandlestickPattern(candles: Candle[], i: number): CandlePattern | null {
   if (i < 0 || i >= candles.length) return null;
   const c = candles[i]!;
@@ -183,6 +196,16 @@ function fmtVol(v: number): string {
   return String(Math.round(v));
 }
 
+/**
+ * LevelChart renders the primary interactive candlestick chart canvas with:
+ * - Exponential Moving Averages (EMA 20, 50, 200).
+ * - Support and Resistance horizontal dotted level lines.
+ * - Volume overlay bars (toggleable).
+ * - Pattern-highlighted candles with amber dashed frames and indicator markers.
+ * - Hover crosshair tooltips with OHLCV data.
+ * - Click/Tap-to-Pin Pattern Inspector Card beneath the chart (providing a stable,
+ *   untruncated view with Investopedia link that doesn't vanish on mouseleave).
+ */
 export function LevelChart({
   candles,
   levels,

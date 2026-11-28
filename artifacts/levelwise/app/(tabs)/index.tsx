@@ -229,6 +229,15 @@ function LoadingState() {
   );
 }
 
+/**
+ * FullScreenModal provides an immersive, high-resolution chart canvas.
+ * Key capabilities:
+ * - Persistent modal state across symbol transitions (does not kick the user out while loading).
+ * - Bi-directional portfolio cycling (< Prev and Next >) with wrap-around.
+ * - Horizontal quick-select ticker chip carousel.
+ * - Corporate calendar & significant upcoming events docked cleanly towards the bottom.
+ * - Desktop keyboard navigation (Left/Right arrows to cycle stocks, Escape to exit).
+ */
 function FullScreenModal({
   visible,
   onClose,
@@ -267,8 +276,10 @@ function FullScreenModal({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  // Dynamically compute comfortable chart height adapting to viewport dimensions
   const fullScreenHeight = Math.max(380, Math.min(620, windowHeight - (Platform.OS === 'web' ? 240 : insets.top + insets.bottom + 180)));
 
+  // Wrap-around indices for seamless portfolio cycling
   const currentIndex = watchlist.indexOf(symbol);
   const prevIndex = currentIndex > 0 ? currentIndex - 1 : watchlist.length - 1;
   const nextIndex = currentIndex >= 0 && currentIndex < watchlist.length - 1 ? currentIndex + 1 : 0;
@@ -291,6 +302,7 @@ function FullScreenModal({
     }
   };
 
+  // Extract nearest support floor and resistance ceiling
   const { nearestSup, nearestRes } = useMemo(() => {
     if (!data) return { nearestSup: null, nearestRes: null };
     let s: { l: PriceLevel; i: number } | null = null;
@@ -862,6 +874,10 @@ const styles = {
   statNote: (col: string) => ({ fontFamily: F.r, fontSize: 11, lineHeight: 15, color: col }),
 };
 
+/**
+ * PortfolioNavigator lets users quickly switch between portfolio stocks
+ * in standard view, featuring wrapped Next/Prev buttons and horizontal chips.
+ */
 function PortfolioNavigator({
   symbol,
   watchlist,
@@ -965,6 +981,13 @@ function PortfolioNavigator({
   );
 }
 
+/**
+ * HorizontalBandsCard renders a dedicated 3-level graduated display:
+ * - 3 Resistance ceilings (R3 far, R2 mid, R1 near) in red gradations.
+ * - Current price separator banner.
+ * - 3 Support floors (S1 near, S2 mid, S3 far) in green gradations.
+ * Each band displays the price, tolerance range, distance %, and confluence weight.
+ */
 function HorizontalBandsCard({
   supportBands,
   resistanceBands,

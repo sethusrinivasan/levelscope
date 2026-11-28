@@ -1,158 +1,130 @@
-# LevelScope
+# Levelwise
 
-[![CI Verification](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml)
-[![Build Android](https://github.com/sethusrinivasan/levelwise/actions/workflows/android-build.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/android-build.yml)
-[![Cloudflare Deploy](https://github.com/sethusrinivasan/levelwise/actions/workflows/cloudflare-deploy.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/cloudflare-deploy.yml)
-[![CodeQL Security Scan](https://github.com/sethusrinivasan/levelwise/actions/workflows/codeql.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/codeql.yml)
-[![Security Audit](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml)
+[![Live Demo](https://img.shields.io/badge/Cloudflare-Live%20Demo-F38020?logo=cloudflare&logoColor=white)](https://tom-rolled-christine-copy.trycloudflare.com)
+[![Cloudflare Pages](https://img.shields.io/badge/Cloudflare%20Pages-levelscope.pages.dev-F38020?logo=cloudflare&logoColor=white)](https://levelscope.pages.dev)
+[![CI](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml)
+[![Security](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Expo](https://img.shields.io/badge/Expo-React%20Native-000020?logo=expo&logoColor=white)](https://expo.dev/)
+[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10B981)](#privacy--ethics)
 
-**LevelScope** is an independent, transparent stock research application designed for **Android** (Google Play Store and Amazon Appstore) and **Web** (hostable serverlessly on Cloudflare Pages).
+**Levelwise** is an independent, privacy-first technical analysis and portfolio tracking application built for Android and the Web. It calculates transparent support and resistance price ladders, dynamic confluence zones, and multi-session candlestick patterns using public daily market data.
 
-LevelScope calculates support and resistance price ladders, dynamic tolerance zones, and confluence weights (1–4) using Yahoo Finance's unadjusted public daily feed. The entire application is built around transparent mathematics, honest data labeling, and client-side privacy with **zero accounts, zero ads, zero telemetry, and zero cloud databases**.
-
----
-
-## Key Features
-
-- **Transparent Technical Analysis**: Calculates swing highs/lows, classic floor pivots ($P$, $S_1$, $S_2$, $R_1$, $R_2$), Fibonacci retracements ($0\%$–$100\%$), and EMAs (20, 50, 200).
-- **Dynamic Tolerance Zones**: Non-chain clustering based on $\max(0.5\% \times \text{Price}, 0.5 \times \text{ATR}_{14})$. Arithmetic mean zone pricing with absolute high/low limits.
-- **Confluence Scoring (Weight 1–4)**: Measures method family confluence (Swing, Pivot, Fib, EMA). Weight is an indicator of supporting technical families, not a probability or recommendation.
-- **Nearest-10 Price Ladder & 3-Level Horizontal Bands**:
-  - Clear display of nearest 10 resistance zones above and 10 support zones below daily close.
-  - Dedicated 3-level Support & Resistance horizontal bands visualizer with lighter-to-darker color gradations (Support in green, Resistance in red).
-  - Tappable level inspector for deep evidence breakdown and touches.
-- **Interactive Technical Charting**:
-  - Time horizons: **1W (1 Week)**, 1M, 3M, 6M, 1Y.
-  - Candlestick price chart with 20, 50, and 200 daily EMAs.
-  - **Volume Graph Overlay**: Toggleable on/off directly from chart controls.
-  - Interactive crosshair hover tooltip with full OHLCV statistics and price pill on axis.
-- **Portfolio Quick Navigator**:
-  - Browse seamlessly through saved portfolio stocks with `< Prev` and `Next >` controls or the ticker chip strip without leaving the Analyze page.
-  - Keyboard navigation (Left/Right arrow keys) supported on Web.
-- **Dedicated Portfolio Tab & Detailed Breakdown**:
-  - Full breakdown of stock holdings, purchase quantities, average cost basis, current market price, and unrealized gain/loss ($ and %).
-  - Long vs. Short holding classification badge.
-  - Direct hyperlinks linking each position back to its full Analyze page.
-  - Portfolio weight allocation, currency subtotals, and one-tap CSV export.
-- **Streamlined Watchlist with View & Edit Modes**:
-  - **View Mode (Default)**: Clean presentation of ticker performance, key 3-level bands, and position summary. Tap any row to open full analysis.
-  - **Edit Mode**: Reveals UX controls for reordering ticker positions (Move Up/Down), removing items, editing holdings, and adding stocks.
-- **Local Portfolio & Storage**:
-  - Saved directly on device storage (`AsyncStorage` on native Android, `localStorage` on web).
-  - Fractional share support and weighted-average purchase cost calculations.
-  - Multi-currency portfolio valuation, daily gain/loss, and unrealized profit/loss.
-  - UTF-8 CSV import (`Date,StockTicker,Quantity,PurchasePrice`) with preview and snapshot export.
-- **Native Android First-Class Experience**:
-  - Package ID: `com.levelscope.app`
-  - Edge-to-edge layout, adaptive icon (`#09361c`), themed splash screen.
-  - Hardware back button and Android gesture navigation support.
-  - Scoped storage file picker (Storage Access Framework) requiring zero invasive permissions.
-  - Responsive orientation: automatically follows portrait and landscape.
-- **Cloudflare Edge Web Architecture**:
-  - Hostable on Cloudflare Pages (`https://levelscope.pages.dev`).
-  - Edge Functions API (`functions/api/`) running in V8 isolates without cold starts.
-  - Same-origin API routing with zero CORS issues.
+Built on the principle of verifiable math and personal privacy: **zero accounts, zero ads, zero tracking, and zero remote databases**.
 
 ---
 
-## Architecture & Project Structure
+## Highlights
+
+- **Transparent Technical Levels**: Computes classic floor pivots ($P$, $S_1$, $S_2$, $R_1$, $R_2$), swing extremes, Fibonacci retracements ($0\%$–$100\%$), and exponential moving averages (EMA 20, 50, 200).
+- **Confluence Scoring (Weight 1–4)**: Groups nearby technical levels into dynamic tolerance clusters ($\max(0.5\% \times \text{Price}, 0.5 \times \text{ATR}_{14})$) to show where multiple independent methodologies align.
+- **3-Level Support & Resistance Bands**: Clear, color-graduated cards showing the 3 nearest resistance ceilings (R1 to R3) and 3 nearest support floors (S1 to S3).
+- **Candlestick Pattern Recognition**:
+  - Automatically identifies key single- and multi-bar patterns (Doji, Dragonfly, Gravestone, Hammers, Shooting Stars, Engulfing, Marubozu, Spinning Tops).
+  - Highlights patterned candles with amber frames and indicator markers.
+  - **Click-to-Pin Inspector**: Tap any candle to lock an untruncated breakdown explaining what the pattern is, what technical analysis expects next, and a direct link to Investopedia.
+- **Full Screen Charting & Portfolio Cycling**:
+  - Expand any chart into an immersive full-screen view.
+  - Cycle through your entire portfolio using `< Prev` and `Next >` buttons, quick-tap ticker chips, or desktop arrow keys without exiting full screen.
+  - Keeps corporate events and published news conveniently visible towards the bottom.
+- **Pre-Market & After-Hours Data**: Displays real-time extended-hours price action and change percentages alongside regular session quotes.
+- **Corporate Calendar & Significant Events**: Shows published earnings dates, dividend distribution announcements, and key market catalysts.
+- **Adaptive History Scaling**: Automatically adjusts technical indicators for newly listed stocks (such as recent IPOs or limited trading history) down to as few as 2 daily bars.
+- **Portfolio & Tax Lots Tracking**:
+  - Track holdings, cost basis, unrealized P&L, and portfolio weight allocations.
+  - Supports fractional shares and weighted-average cost basis.
+  - One-tap snapshot export and import via clean UTF-8 CSV (`Date,StockTicker,Quantity,PurchasePrice`).
+- **Compact Watchlist**: Single-page dense layout displaying price changes, after-hours movement, and key support/resistance boundaries at a glance.
+
+---
+
+## Privacy & Ethics
+
+Levelwise was built to respect users:
+- **No accounts or logins**: All portfolio data and watchlists are stored entirely in local device storage (`AsyncStorage` / `localStorage`).
+- **Zero telemetry & zero analytics**: No third-party tracking scripts, trackers, or cookies.
+- **Transparent methodology**: Every calculation is deterministic, open source, and documented.
+
+---
+
+## Architecture
+
+The project is structured as a TypeScript monorepo powered by `pnpm`:
 
 ```
 levelwise/
-├── .github/workflows/
-│   ├── android-build.yml       # Builds Google Play AAB & Amazon Appstore APK
-│   ├── cloudflare-deploy.yml   # Auto-deploys web frontend + edge functions to Cloudflare Pages
-│   ├── codeql.yml              # CodeQL semantic static security scanner
-│   ├── security.yml            # Gitleaks secret scanning & pnpm audit
-│   └── ci.yml                  # PR validation: tests, typechecks, and web build
 ├── artifacts/
-│   ├── levelwise/              # Cross-platform Expo React Native application
-│   │   ├── app/                # Expo Router screens (tabs: analyze, watchlist, learn)
-│   │   ├── components/         # LevelChart, PriceLadder, WatchRow, HoldingEditor
-│   │   ├── assets/             # 1024x1024 icon, adaptive-icon, splash-icon
-│   │   ├── public/             # Cloudflare Pages _headers and _routes.json
-│   │   └── app.json            # Android package com.levelscope.app & web config
-│   └── api-server/             # Optional Express 5 backend for local development
-├── functions/api/              # Cloudflare Pages Functions (Edge API)
-│   ├── healthz.ts              # GET /api/healthz
-│   └── stocks/[symbol]/
-│       ├── analysis.ts         # GET /api/stocks/:symbol/analysis
-│       └── refresh.ts          # POST /api/stocks/:symbol/refresh
+│   ├── levelwise/          # Cross-platform Expo / React Native application
+│   │   ├── app/            # Expo Router tab screens (analyze, watchlist, portfolio, learn)
+│   │   ├── components/     # LevelChart, WatchRow, FutureEventsCard, HoldingEditor
+│   │   └── dist/           # Static production web build
+│   └── api-server/         # Local Express API backend for development & testing
+├── functions/api/          # Cloudflare Pages Edge Functions for serverless deployment
 ├── lib/
-│   ├── stock-core/             # Shared TypeScript calculation & Yahoo loader engine
-│   ├── api-client-react/       # React Query hooks & custom fetch client
-│   ├── api-spec/               # OpenAPI 3.1.0 specifications
-│   └── api-zod/                # Zod schemas & runtime validation
-├── docs/                       # Publishing, architecture, and methodology guides
-├── wrangler.toml               # Cloudflare Pages configuration
-└── package.json                # Workspace scripts & dependencies
+│   ├── stock-core/         # Pure TypeScript technical analysis & Yahoo Finance loaders
+│   ├── api-client-react/   # React Query hooks generated from OpenAPI spec
+│   ├── api-spec/           # OpenAPI 3.1.0 specifications
+│   └── api-zod/            # Zod validation schemas
+├── docs/                   # Methodology, publishing, and architecture documentation
+└── scripts/                # Development servers and automated test suites
 ```
 
 ---
 
 ## Getting Started
 
+### Prerequisites
+
+- **Node.js**: `v20.x` or later
+- **pnpm**: `v9.x` or later
+
 ### Installation
 
 ```bash
+# Clone the repository
+git clone https://github.com/sethusrinivasan/levelwise.git
+cd levelwise
+
 # Install workspace dependencies
 pnpm install
 
-# Run all test suites
+# Run test suites
 pnpm run test
 
-# Run typecheck across all packages and functions
+# Typecheck the workspace
 pnpm run typecheck
 ```
 
----
-
-## Running Locally
+### Local Development
 
 ```bash
-# Build web assets and run the local multi-port server (ports 8788, 8081, 5000, 3000)
+# Build web bundle and launch the local server
 pnpm run build:web
 node scripts/dev-server.mjs
 ```
-Visit `http://localhost:8788` or `http://localhost:8081` in your browser.
+
+Open [http://localhost:8788](http://localhost:8788) in your browser.
 
 ---
 
-## Publishing to Google Play Store & Amazon Appstore
+## Deployment & Builds
 
-The GitHub Actions workflow (`.github/workflows/android-build.yml`) automatically builds production-ready artifacts on every release tag or manual dispatch:
-
-| Store | Required Artifact | Output Location / CI Artifact |
-|---|---|---|
-| **Google Play Store** | Android App Bundle (`.aab`) | `build-artifacts/levelscope-google-play.aab` |
-| **Amazon Appstore** | Universal Standalone APK (`.apk`) | `build-artifacts/levelscope-amazon-appstore.apk` |
-
-- **Google Play Guide**: See [docs/ANDROID_PUBLISHING_GUIDE.md](docs/ANDROID_PUBLISHING_GUIDE.md) for step-by-step instructions on Console declarations, Play App Signing, and targetSdk 35 compliance.
-- **Amazon Appstore Guide**: See the Amazon section in [docs/ANDROID_PUBLISHING_GUIDE.md](docs/ANDROID_PUBLISHING_GUIDE.md) for Fire OS device targeting and APK upload.
-
----
-
-## Deploying to Cloudflare Pages
-
-1. **Automatic Git Deployment**:
-   - In Cloudflare Dashboard, go to **Workers & Pages** > **Connect to Git**.
-   - Project Name: `levelscope`
-   - Build Command: `pnpm run build:web`
-   - Build Output Directory: `artifacts/levelwise/dist`
-   - Production URL: `https://levelscope.pages.dev`
-2. **GitHub Actions Deployment**:
-   - Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to your GitHub repository secrets.
-   - Pushes to `main` automatically deploy via `.github/workflows/cloudflare-deploy.yml`.
-
-Detailed deployment instructions are in [docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md).
+- **Cloudflare Pages**: Deploys statically with edge functions under `functions/api/`. Push to `main` triggers auto-deployment via GitHub Actions.
+- **Android**: Expo builds production Android App Bundles (`.aab`) for Google Play and standalone APKs for Amazon Appstore via `.github/workflows/android-build.yml`.
 
 ---
 
 ## Documentation
 
+- [Technical Methodology & Math](docs/METHODOLOGY.md)
 - [System Architecture](docs/ARCHITECTURE.md)
-- [Android Publishing Guide (Google Play & Amazon Appstore)](docs/ANDROID_PUBLISHING_GUIDE.md)
-- [Cloudflare Pages Deployment Guide](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md)
-- [Technical Methodology & Math Formulas](docs/METHODOLOGY.md)
+- [Android Publishing Guide](docs/ANDROID_PUBLISHING_GUIDE.md)
+- [Cloudflare Pages Deployment](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md)
 - [Security Policy](SECURITY.md)
+
+---
+
+## License
+
+This project is open source and available under the [MIT License](LICENSE).
