@@ -230,7 +230,6 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
   return (
     <View style={{ gap: 18 }}>
       <FadeIn>
-        <Eyebrow>{data.exchange} · {data.currency} · {quote?.basis === 'market' ? 'Latest regular-market quote' : `Daily close fallback ${data.asOf}`}</Eyebrow>
         <Text style={{ fontFamily: F.b, fontSize: 26, letterSpacing: -0.7, color: c.foreground, marginTop: 6 }} numberOfLines={2}>{data.name}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
           <Text adjustsFontSizeToFit numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.b, fontSize: 38, letterSpacing: -1.4, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
