@@ -7,7 +7,9 @@ import { F, fmt } from '@/components/ui';
 
 export interface CandlePattern {
   name: string;
+  category: string;
   insight: string;
+  expectation: string;
   url: string;
 }
 
@@ -28,20 +30,26 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
     if (lowerShadow >= 0.6 * range && upperShadow <= 0.1 * range) {
       return {
         name: 'Dragonfly Doji',
-        insight: 'Bullish rejection of lower prices after heavy selling, signaling potential upward reversal.',
+        category: 'Bullish Reversal',
+        insight: 'Open, high, and close clustered near session peak with an extended lower wick from aggressive dip buying.',
+        expectation: 'Signals strong rejection of lower levels. Technical analysis expects an upward bounce or reversal; confirm if following sessions trade above this candle.',
         url: 'https://www.investopedia.com/terms/d/dragonfly-doji.asp',
       };
     }
     if (upperShadow >= 0.6 * range && lowerShadow <= 0.1 * range) {
       return {
         name: 'Gravestone Doji',
-        insight: 'Bearish rejection of session highs by sellers, signaling potential downward reversal.',
+        category: 'Bearish Reversal',
+        insight: 'Open, low, and close clustered near session floor with an extended upper wick after strong selling erased all gains.',
+        expectation: 'Signals seller rejection of session highs. Technical analysis expects downward continuation; confirm if price breaks below this candle’s low.',
         url: 'https://www.investopedia.com/terms/g/gravestone-doji.asp',
       };
     }
     return {
       name: 'Doji',
-      insight: 'Market indecision as buyers and sellers closed virtually unchanged from the open.',
+      category: 'Market Indecision',
+      insight: 'Close is virtually equal to open after active two-way discovery, reflecting supply-demand equilibrium.',
+      expectation: 'Signals temporary trend pause or inflection. Technical analysis expects consolidation followed by a breakout beyond the candle range.',
       url: 'https://www.investopedia.com/terms/d/doji.asp',
     };
   }
@@ -57,7 +65,9 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
     if (!prevGreen && isGreen && c.open <= prev.close && c.close >= prev.open && body > prevBody) {
       return {
         name: 'Bullish Engulfing',
-        insight: 'Buyers decisively seized momentum, fully overwhelming previous session selling pressure.',
+        category: 'Bullish Reversal',
+        insight: 'A large green body completely envelops the prior red session, showing buyers decisively overpowered sellers.',
+        expectation: 'Signals strong bullish momentum. Technical analysis expects upward follow-through, often marking a key support bounce or swing low.',
         url: 'https://www.investopedia.com/terms/b/bullishengulfingpattern.asp',
       };
     }
@@ -66,7 +76,9 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
     if (prevGreen && !isGreen && c.open >= prev.close && c.close <= prev.open && body > prevBody) {
       return {
         name: 'Bearish Engulfing',
-        insight: 'Sellers decisively took control, completely engulfing previous session gains.',
+        category: 'Bearish Reversal',
+        insight: 'A large red body completely envelops the prior green session, showing sellers abruptly took control.',
+        expectation: 'Signals strong bearish reversal. Technical analysis expects continued downward pressure; watch for potential tests of nearest lower support.',
         url: 'https://www.investopedia.com/terms/b/bearishengulfingp.asp',
       };
     }
@@ -77,13 +89,17 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
     if (i > 0 && candles[i - 1]!.close < candles[i - 1]!.open) {
       return {
         name: 'Hammer',
-        insight: 'Bullish reversal candle where strong buying emerged to reject sharp intraday selloffs.',
+        category: 'Bullish Reversal',
+        insight: 'Small upper body with long lower wick (>=2x body), revealing dip-buyers fiercely rejected an intraday plunge.',
+        expectation: 'Signals potential market bottom or upward rebound. Technical analysis expects higher prices; confirmed when the next bar closes above the hammer high.',
         url: 'https://www.investopedia.com/terms/h/hammer.asp',
       };
     }
     return {
       name: 'Hammer / Hanging Man',
-      insight: 'Extended lower shadow indicates buyers contested a sharp intraday drop.',
+      category: 'Reversal Warning',
+      insight: 'Small body near top with deep lower wick, showing sharp intraday volatility and buyer defense.',
+      expectation: 'Signals potential trend pivot or distribution. Technical analysis expects direction confirmation from the subsequent session’s close.',
       url: 'https://www.investopedia.com/terms/h/hammer.asp',
     };
   }
@@ -93,13 +109,17 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
     if (!isGreen) {
       return {
         name: 'Shooting Star',
-        insight: 'Bearish exhaustion pattern where buyers pushed higher but sellers forced a weak close.',
+        category: 'Bearish Reversal',
+        insight: 'Small lower body with long upper wick after a rise, showing buyer exhaustion against heavy overhead supply.',
+        expectation: 'Signals resistance rejection. Technical analysis expects a downward correction or pullback below this session’s low.',
         url: 'https://www.investopedia.com/terms/s/shootingstar.asp',
       };
     }
     return {
       name: 'Inverted Hammer',
-      insight: 'Early aggressive buying tested higher levels, signaling possible bullish pressure building.',
+      category: 'Bullish Reversal',
+      insight: 'Small lower body with long upper wick following a drop, showing buyers mounted a strong intraday push.',
+      expectation: 'Signals buying accumulation. Technical analysis expects an upward bounce if the next session opens higher with follow-through volume.',
       url: 'https://www.investopedia.com/terms/i/invertedhammer.asp',
     };
   }
@@ -109,12 +129,16 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
     return isGreen
       ? {
           name: 'Bullish Marubozu',
-          insight: 'Extreme buyer dominance with prices driving relentlessly higher from open to close.',
+          category: 'Bullish Momentum',
+          insight: 'Full-bodied green candle with minimal wicks, driven relentlessly higher from open to close.',
+          expectation: 'Signals decisive buyer dominance. Technical analysis expects continuation upward; pullbacks to the candle midpoint often act as support.',
           url: 'https://www.investopedia.com/terms/m/marubozu.asp',
         }
       : {
           name: 'Bearish Marubozu',
-          insight: 'Extreme seller dominance with relentless distribution throughout the session.',
+          category: 'Bearish Momentum',
+          insight: 'Full-bodied red candle with minimal wicks, under persistent distribution from open to close.',
+          expectation: 'Signals decisive seller dominance. Technical analysis expects continued downward momentum; candle top acts as firm resistance.',
           url: 'https://www.investopedia.com/terms/m/marubozu.asp',
         };
   }
@@ -123,7 +147,9 @@ export function detectCandlestickPattern(candles: Candle[], i: number): CandlePa
   if (bodyRatio <= 0.32 && upperShadow >= body * 0.8 && lowerShadow >= body * 0.8) {
     return {
       name: 'Spinning Top',
-      insight: 'Session of high volatility with equal push and pull, ending in consolidation.',
+      category: 'Consolidation',
+      insight: 'Small body centered between equal upper and lower shadows, showing active push-and-pull without clear direction.',
+      expectation: 'Signals trend deceleration or consolidation. Technical analysis expects sideways movement until a breakout beyond the candle extremes occurs.',
       url: 'https://www.investopedia.com/terms/s/spinning-top.asp',
     };
   }
@@ -250,10 +276,10 @@ export function LevelChart({
   const last = view[view.length - 1]?.date ?? '';
 
   const hoveredCandle = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < view.length ? view[hoverIdx] : null;
-  const candlePattern = useMemo(
-    () => (hoverIdx !== null ? detectCandlestickPattern(view, hoverIdx) : null),
-    [view, hoverIdx]
-  );
+  const candlePatterns = useMemo(() => {
+    return view.map((_, idx) => detectCandlestickPattern(view, idx));
+  }, [view]);
+  const candlePattern = hoverIdx !== null ? candlePatterns[hoverIdx] ?? null : null;
   const hoverX = hoverIdx !== null ? x(hoverIdx) : 0;
   const hoverY = hoveredCandle ? y(hoveredCandle.close) : 0;
   const hoverDiff = hoveredCandle ? hoveredCandle.close - hoveredCandle.open : 0;
@@ -375,8 +401,34 @@ export function LevelChart({
             const col = up ? c.support : c.resistance;
             const top = y(Math.max(k.open, k.close));
             const bh = Math.max(1, Math.abs(y(k.open) - y(k.close)));
+            const pat = candlePatterns[i];
+            const isHovered = hoverIdx === i;
             return (
               <React.Fragment key={k.date}>
+                {/* Visual border wrapper for candles with pattern commentary to invite curiosity */}
+                {pat && (
+                  <Rect
+                    x={x(i) - Math.max(bw / 2 + 3.5, 6)}
+                    y={y(k.high) - 4}
+                    width={Math.max(bw + 7, 12)}
+                    height={Math.max(14, y(k.low) - y(k.high) + 8)}
+                    rx={4}
+                    fill={isHovered ? 'rgba(245, 158, 11, 0.22)' : 'rgba(245, 158, 11, 0.08)'}
+                    stroke={isHovered ? '#F59E0B' : 'rgba(245, 158, 11, 0.65)'}
+                    strokeWidth={isHovered ? 1.6 : 1}
+                    strokeDasharray={isHovered ? undefined : '2,2'}
+                  />
+                )}
+                {pat && (
+                  <Rect
+                    x={x(i) - 2}
+                    y={y(k.high) - 9}
+                    width={4}
+                    height={4}
+                    rx={2}
+                    fill={isHovered ? '#F59E0B' : 'rgba(245, 158, 11, 0.85)'}
+                  />
+                )}
                 <Line x1={x(i)} x2={x(i)} y1={y(k.high)} y2={y(k.low)} stroke={col} strokeWidth={1} />
                 <Rect
                   x={x(i) - bw / 2}
@@ -501,12 +553,14 @@ export function LevelChart({
                 styles.tooltip,
                 {
                   backgroundColor: c.card,
-                  borderColor: c.border,
+                  borderColor: candlePattern ? '#F59E0B' : c.border,
+                  borderWidth: candlePattern ? 1.4 : 1,
                   shadowColor: c.ink,
+                  width: candlePattern ? 245 : 180,
                   ...(hoverX > plotW * 0.52
-                    ? { left: Math.max(8, hoverX - 180) }
-                    : { left: Math.min(plotW - 170, hoverX + 16) }),
-                  top: Math.min(plotH - 85, Math.max(padT + 4, hoverY - 45)),
+                    ? { left: Math.max(8, hoverX - (candlePattern ? 255 : 190)) }
+                    : { left: Math.min(plotW - (candlePattern ? 250 : 185), hoverX + 14) }),
+                  top: Math.max(padT + (candlePattern ? 52 : 4), Math.min(plotH - (candlePattern ? 175 : 95), hoverY - 45)),
                 },
               ]}
             >
@@ -555,14 +609,26 @@ export function LevelChart({
                 )}
               </View>
 
-              {/* Candlestick Pattern One-Liner Analysis (shown only when meaningful) */}
+              {/* Candlestick Pattern Detailed Analysis & Expected Next (never truncated) */}
               {candlePattern && (
-                <View style={{ marginTop: 4, paddingTop: 3, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, gap: 1 }}>
-                  <Text style={{ fontFamily: F.b, fontSize: 10, color: c.highlight }}>
-                    {candlePattern.name}
-                  </Text>
-                  <Text numberOfLines={2} style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 12.5, color: c.foreground }}>
+                <View style={{ marginTop: 5, paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, gap: 2.5 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                    <Text style={{ fontFamily: F.b, fontSize: 10.5, color: '#F59E0B' }}>
+                      {candlePattern.name}
+                    </Text>
+                    <View style={{ paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, backgroundColor: 'rgba(245, 158, 11, 0.15)' }}>
+                      <Text style={{ fontFamily: F.b, fontSize: 8.5, color: '#F59E0B' }}>
+                        {candlePattern.category}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 13, color: c.foreground }}>
+                    <Text style={{ fontFamily: F.b, color: c.mutedForeground }}>Analysis: </Text>
                     {candlePattern.insight}
+                  </Text>
+                  <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 13, color: c.foreground }}>
+                    <Text style={{ fontFamily: F.b, color: '#F59E0B' }}>Expected next: </Text>
+                    {candlePattern.expectation}
                   </Text>
                 </View>
               )}
@@ -577,44 +643,49 @@ export function LevelChart({
                 top: 4,
                 left: 6,
                 right: padR + 6,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
                 backgroundColor: c.card,
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 6,
+                paddingHorizontal: 9,
+                paddingVertical: 5,
+                borderRadius: 7,
                 borderWidth: 1,
-                borderColor: c.border,
+                borderColor: '#F59E0B',
                 shadowColor: c.ink,
-                shadowOpacity: 0.08,
-                shadowRadius: 3,
-                elevation: 3,
+                shadowOpacity: 0.12,
+                shadowRadius: 4,
+                elevation: 4,
                 zIndex: 90,
+                gap: 2,
               }}
             >
-              <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 3, backgroundColor: c.highlightSoft }}>
-                <Text style={{ fontFamily: F.b, fontSize: 9.5, color: c.highlight }}>
-                  {candlePattern.name}
-                </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 3, backgroundColor: 'rgba(245, 158, 11, 0.18)' }}>
+                    <Text style={{ fontFamily: F.b, fontSize: 10, color: '#F59E0B' }}>
+                      {candlePattern.name}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: F.s, fontSize: 9.5, color: c.mutedForeground }}>
+                    · {candlePattern.category}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Learn more about ${candlePattern.name} pattern`}
+                  onPress={() => {
+                    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                      window.open(candlePattern.url, '_blank', 'noopener,noreferrer');
+                    } else if (Linking && Linking.openURL) {
+                      Linking.openURL(candlePattern.url);
+                    }
+                  }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <Text style={{ fontFamily: F.b, fontSize: 10, color: '#F59E0B' }}>Learn more ↗</Text>
+                </Pressable>
               </View>
-              <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.r, fontSize: 10.5, color: c.foreground }}>
-                {candlePattern.insight}
+              <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 13, color: c.foreground }}>
+                {candlePattern.insight} <Text style={{ fontFamily: F.b, color: '#F59E0B' }}>Expected next:</Text> {candlePattern.expectation}
               </Text>
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={`Learn more about ${candlePattern.name} pattern`}
-                onPress={() => {
-                  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                    window.open(candlePattern.url, '_blank', 'noopener,noreferrer');
-                  } else if (Linking && Linking.openURL) {
-                    Linking.openURL(candlePattern.url);
-                  }
-                }}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.7 : 1 })}
-              >
-                <Text style={{ fontFamily: F.b, fontSize: 10, color: c.highlight }}>Learn more ↗</Text>
-              </Pressable>
             </View>
           )}
         </View>
