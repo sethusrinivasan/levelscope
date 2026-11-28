@@ -4,6 +4,8 @@
   "license": "MIT",
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+    "start": "node scripts/dev-server.mjs",
+    "dev:local": "node scripts/dev-server.mjs",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "build:web": "pnpm --filter @workspace/levelwise run build:web",
     "build:android": "pnpm --filter @workspace/levelwise run build:android",

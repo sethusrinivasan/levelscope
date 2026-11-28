@@ -3,6 +3,8 @@
 [![CI Verification](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml)
 [![Build Android](https://github.com/sethusrinivasan/levelwise/actions/workflows/android-build.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/android-build.yml)
 [![Cloudflare Deploy](https://github.com/sethusrinivasan/levelwise/actions/workflows/cloudflare-deploy.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/cloudflare-deploy.yml)
+[![CodeQL Security Scan](https://github.com/sethusrinivasan/levelwise/actions/workflows/codeql.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/codeql.yml)
+[![Security Audit](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Levelwise** is an independent, transparent stock research application designed for **Android** (Google Play Store and Amazon Appstore) and **Web** (hostable serverlessly on Cloudflare Pages).
