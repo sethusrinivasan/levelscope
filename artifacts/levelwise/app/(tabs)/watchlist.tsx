@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
-import { Card, Disclaimer, Eyebrow, F, FadeIn, Pulse, tap } from '@/components/ui';
+import { Card, Disclaimer, F, FadeIn, Pulse, tap } from '@/components/ui';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { PortfolioImport } from '@/components/PortfolioImport';
 import { WatchRow } from '@/components/WatchRow';
@@ -13,14 +13,18 @@ import { normalizeTicker } from '@/lib/portfolio';
 export default function WatchlistScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { watchlist, ready, add, isSaved } = useApp();
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [draft, setDraft] = useState<string>('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
+
+  const isWide = width > 740;
+
   const submit = async () => {
     const s = normalizeTicker(draft);
-    if (!s) return setMsg({ ok: false, text: 'Enter one Yahoo symbol: letters, digits, . - ^ = (up to 15 characters).' });
+    if (!s) return setMsg({ ok: false, text: 'Enter one Yahoo symbol (e.g. NVDA, PLTR, AAPL).' });
     if (isSaved(s)) return setMsg({ ok: false, text: `${s} is already on your watchlist.` });
     tap(); setAdding(true);
     const ok = await add(s);
@@ -28,17 +32,36 @@ export default function WatchlistScreen() {
     if (ok) { setDraft(''); setMsg({ ok: true, text: `${s} added to your watchlist.` }); }
     else setMsg({ ok: false, text: `${s} was not saved. Please try again.` });
   };
+
+  const topPad = Platform.OS === 'web' ? 14 : insets.top + 6;
+  const bottomPad = Platform.OS === 'web' ? 24 : insets.bottom + 16;
+
   return (
-    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: c.background }} keyboardShouldPersistTaps="handled" bottomOffset={24}
-      contentContainerStyle={{ paddingTop: Platform.OS === 'web' ? 67 : insets.top + 8, paddingBottom: Platform.OS === 'web' ? 118 : insets.bottom + 96, paddingLeft: 18 + insets.left, paddingRight: 18 + insets.right, gap: 16 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <View style={{ flex: 1 }}>
-          <Eyebrow>Saved on this device</Eyebrow>
-          <Text style={{ fontFamily: F.b, fontSize: 30, letterSpacing: -1, color: c.foreground, marginTop: 4 }}>Watchlist</Text>
-          <Text style={{ fontFamily: F.r, fontSize: 13, color: c.mutedForeground, marginTop: 4 }}>
-            {mode === 'view' ? 'View key 3-level bands and live performance. Tap to analyze.' : 'Edit mode: Reorder tickers, edit portfolio holdings, or add stocks.'}
+    <KeyboardAwareScrollViewCompat
+      style={{ flex: 1, backgroundColor: c.background }}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={16}
+      contentContainerStyle={{
+        paddingTop: topPad,
+        paddingBottom: bottomPad,
+        paddingLeft: 12 + insets.left,
+        paddingRight: 12 + insets.right,
+        gap: 8,
+      }}
+    >
+      {/* Compact Header */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Text style={{ fontFamily: F.b, fontSize: 22, letterSpacing: -0.6, color: c.foreground }}>
+            Watchlist
           </Text>
+          <View style={{ paddingHorizontal: 6, paddingVertical: 1, borderRadius: 10, backgroundColor: c.secondary }}>
+            <Text style={{ fontFamily: F.b, fontSize: 11, color: c.mutedForeground }}>
+              {watchlist.length}
+            </Text>
+          </View>
         </View>
+
         <Pressable
           testID="watchlist-mode-toggle"
           accessibilityRole="button"
@@ -47,67 +70,102 @@ export default function WatchlistScreen() {
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 6,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            borderRadius: 20,
+            gap: 5,
+            paddingHorizontal: 11,
+            paddingVertical: 5,
+            borderRadius: 14,
             borderWidth: 1,
             borderColor: mode === 'edit' ? c.primary : c.border,
             backgroundColor: mode === 'edit' ? c.primary : c.card,
             opacity: pressed ? 0.75 : 1,
-            marginTop: 4,
           })}
         >
-          <Feather name={mode === 'edit' ? 'check' : 'edit-2'} size={14} color={mode === 'edit' ? c.primaryForeground : c.foreground} />
-          <Text style={{ fontFamily: F.s, fontSize: 13, color: mode === 'edit' ? c.primaryForeground : c.foreground }}>
+          <Feather name={mode === 'edit' ? 'check' : 'edit-2'} size={12} color={mode === 'edit' ? c.primaryForeground : c.foreground} />
+          <Text style={{ fontFamily: F.s, fontSize: 11.5, color: mode === 'edit' ? c.primaryForeground : c.foreground }}>
             {mode === 'edit' ? 'Done' : 'Edit list'}
           </Text>
         </Pressable>
       </View>
 
-      {/* In View mode, show Add Ticker only if list is empty; in Edit mode, show controls */}
-      {(mode === 'edit' || watchlist.length === 0) && (
-        <>
-          <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: c.input, backgroundColor: c.card, borderRadius: 14, paddingLeft: 14, paddingRight: 6 }}>
-              <Feather name="plus" size={16} color={c.mutedForeground} />
-              <TextInput testID="watchlist-input" accessibilityLabel="Ticker to add" value={draft} onChangeText={(t) => { setDraft(t.toUpperCase()); setMsg(null); }} onSubmitEditing={() => { void submit(); }}
-                placeholder="Add a stock ticker" placeholderTextColor={c.mutedForeground} autoCapitalize="characters" autoCorrect={false} returnKeyType="done"
-                style={{ flex: 1, fontFamily: F.s, fontSize: 16, color: c.foreground, paddingVertical: 12 }} />
-              <Pressable testID="watchlist-add" accessibilityRole="button" disabled={adding || !ready} onPress={() => { void submit(); }}
-                style={({ pressed }) => ({ backgroundColor: c.ink, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, opacity: pressed || adding ? 0.7 : 1 })}>
-                <Text style={{ fontFamily: F.s, color: c.primaryForeground, fontSize: 13 }}>{adding ? 'Adding...' : 'Add'}</Text>
-              </Pressable>
-            </View>
-            {msg && <Text testID="watchlist-add-message" accessibilityRole={msg.ok ? undefined : 'alert'} style={{ fontFamily: F.m, fontSize: 12, color: msg.ok ? c.support : c.resistance }}>{msg.text}</Text>}
+      {/* Edit Mode Controls */}
+      {mode === 'edit' && (
+        <View style={{ gap: 6, backgroundColor: c.secondary, borderRadius: 8, padding: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: c.input, backgroundColor: c.card, borderRadius: 8, paddingLeft: 10, paddingRight: 4 }}>
+            <Feather name="plus" size={14} color={c.mutedForeground} />
+            <TextInput
+              testID="watchlist-input"
+              accessibilityLabel="Ticker to add"
+              value={draft}
+              onChangeText={(t) => { setDraft(t.toUpperCase()); setMsg(null); }}
+              onSubmitEditing={() => { void submit(); }}
+              placeholder="Add ticker (e.g. NVDA, PLTR)"
+              placeholderTextColor={c.mutedForeground}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="done"
+              style={{ flex: 1, fontFamily: F.s, fontSize: 13.5, color: c.foreground, paddingVertical: 7 }}
+            />
+            <Pressable
+              testID="watchlist-add"
+              accessibilityRole="button"
+              disabled={adding || !ready}
+              onPress={() => { void submit(); }}
+              style={({ pressed }) => ({
+                backgroundColor: c.ink,
+                borderRadius: 6,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                opacity: pressed || adding ? 0.7 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: F.s, color: c.primaryForeground, fontSize: 11.5 }}>
+                {adding ? '...' : 'Add'}
+              </Text>
+            </Pressable>
           </View>
+          {msg && (
+            <Text
+              testID="watchlist-add-message"
+              accessibilityRole={msg.ok ? undefined : 'alert'}
+              style={{ fontFamily: F.m, fontSize: 11, color: msg.ok ? c.support : c.resistance }}
+            >
+              {msg.text}
+            </Text>
+          )}
           <PortfolioImport />
-        </>
+        </View>
       )}
 
-      {!ready ? <Pulse style={{ height: 160 }} /> : watchlist.length === 0 ? (
-        <Card style={{ alignItems: 'center', paddingVertical: 36, gap: 10 }}>
-          <View style={{ width: 54, height: 54, borderRadius: 16, backgroundColor: c.highlightSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name="bookmark" size={22} color={c.highlight} />
-          </View>
-          <Text style={{ fontFamily: F.b, fontSize: 17, color: c.foreground }}>Nothing saved yet</Text>
-          <Text style={{ fontFamily: F.r, fontSize: 13.5, lineHeight: 20, color: c.mutedForeground, textAlign: 'center', maxWidth: 270 }}>
-            Add a symbol above, or tap Add to watchlist on any analysis to keep its levels one tap away.
+      {/* Watchlist Items (View mode: tight single screen layout, 2-col on wide screens) */}
+      {!ready ? (
+        <Pulse style={{ height: 120 }} />
+      ) : watchlist.length === 0 ? (
+        <Card style={{ alignItems: 'center', paddingVertical: 24, gap: 8 }}>
+          <Feather name="bookmark" size={20} color={c.highlight} />
+          <Text style={{ fontFamily: F.b, fontSize: 15, color: c.foreground }}>Watchlist is empty</Text>
+          <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, textAlign: 'center' }}>
+            Tap Edit list above to add tickers to your watchlist.
           </Text>
         </Card>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
           {watchlist.map((s, i) => (
-            <FadeIn key={s} delay={Math.min(i, 8) * 50}>
+            <View
+              key={s}
+              style={{
+                width: isWide && mode === 'view' ? '49.5%' : '100%',
+              }}
+            >
               <WatchRow symbol={s} index={i} count={watchlist.length} mode={mode} />
-            </FadeIn>
+            </View>
           ))}
         </View>
       )}
-      <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 16, color: c.mutedForeground }}>
-        Position values use the latest Yahoo Finance market quote stored with each analysis, possibly delayed, or the last daily close when no quote was cached. Unrealized only: no commissions, dividends or realized gains.
+
+      {/* Succinct 1-line footer disclaimer */}
+      <Text style={{ fontFamily: F.r, fontSize: 10, color: c.mutedForeground, textAlign: 'center', marginTop: 4 }}>
+        Market data via Yahoo Finance · Levelwise does not offer financial advice or artificial levels.
       </Text>
-      <Disclaimer />
     </KeyboardAwareScrollViewCompat>
   );
 }

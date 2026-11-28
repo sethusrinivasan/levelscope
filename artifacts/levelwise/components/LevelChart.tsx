@@ -1,9 +1,136 @@
 import React, { useMemo, useState } from 'react';
-import { GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureResponderEvent, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Candle, PriceLevel } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { F, fmt } from '@/components/ui';
+
+export interface CandlePattern {
+  name: string;
+  insight: string;
+  url: string;
+}
+
+export function detectCandlestickPattern(candles: Candle[], i: number): CandlePattern | null {
+  if (i < 0 || i >= candles.length) return null;
+  const c = candles[i]!;
+  const range = c.high - c.low;
+  if (range <= 0) return null;
+
+  const body = Math.abs(c.close - c.open);
+  const upperShadow = c.high - Math.max(c.open, c.close);
+  const lowerShadow = Math.min(c.open, c.close) - c.low;
+  const isGreen = c.close >= c.open;
+  const bodyRatio = body / range;
+
+  // 1. Doji variations (very small body relative to range)
+  if (bodyRatio <= 0.08) {
+    if (lowerShadow >= 0.6 * range && upperShadow <= 0.1 * range) {
+      return {
+        name: 'Dragonfly Doji',
+        insight: 'Bullish rejection of lower prices after heavy selling, signaling potential upward reversal.',
+        url: 'https://www.investopedia.com/terms/d/dragonfly-doji.asp',
+      };
+    }
+    if (upperShadow >= 0.6 * range && lowerShadow <= 0.1 * range) {
+      return {
+        name: 'Gravestone Doji',
+        insight: 'Bearish rejection of session highs by sellers, signaling potential downward reversal.',
+        url: 'https://www.investopedia.com/terms/g/gravestone-doji.asp',
+      };
+    }
+    return {
+      name: 'Doji',
+      insight: 'Market indecision as buyers and sellers closed virtually unchanged from the open.',
+      url: 'https://www.investopedia.com/terms/d/doji.asp',
+    };
+  }
+
+  // 2. Multi-candle patterns (requires previous candle)
+  if (i > 0) {
+    const prev = candles[i - 1]!;
+    const prevRange = prev.high - prev.low;
+    const prevBody = Math.abs(prev.close - prev.open);
+    const prevGreen = prev.close >= prev.open;
+
+    // Bullish Engulfing: prev is red, current is green, current body fully wraps previous body
+    if (!prevGreen && isGreen && c.open <= prev.close && c.close >= prev.open && body > prevBody) {
+      return {
+        name: 'Bullish Engulfing',
+        insight: 'Buyers decisively seized momentum, fully overwhelming previous session selling pressure.',
+        url: 'https://www.investopedia.com/terms/b/bullishengulfingpattern.asp',
+      };
+    }
+
+    // Bearish Engulfing: prev is green, current is red, current body fully wraps previous body
+    if (prevGreen && !isGreen && c.open >= prev.close && c.close <= prev.open && body > prevBody) {
+      return {
+        name: 'Bearish Engulfing',
+        insight: 'Sellers decisively took control, completely engulfing previous session gains.',
+        url: 'https://www.investopedia.com/terms/b/bearishengulfingp.asp',
+      };
+    }
+  }
+
+  // 3. Hammer & Hanging Man (small body near top, long lower shadow at least 2x body, minimal upper shadow)
+  if (lowerShadow >= 2.0 * body && upperShadow <= 0.25 * body && bodyRatio >= 0.15 && bodyRatio <= 0.45) {
+    if (i > 0 && candles[i - 1]!.close < candles[i - 1]!.open) {
+      return {
+        name: 'Hammer',
+        insight: 'Bullish reversal candle where strong buying emerged to reject sharp intraday selloffs.',
+        url: 'https://www.investopedia.com/terms/h/hammer.asp',
+      };
+    }
+    return {
+      name: 'Hammer / Hanging Man',
+      insight: 'Extended lower shadow indicates buyers contested a sharp intraday drop.',
+      url: 'https://www.investopedia.com/terms/h/hammer.asp',
+    };
+  }
+
+  // 4. Shooting Star & Inverted Hammer (small body near bottom, long upper shadow at least 2x body)
+  if (upperShadow >= 2.0 * body && lowerShadow <= 0.25 * body && bodyRatio >= 0.15 && bodyRatio <= 0.45) {
+    if (!isGreen) {
+      return {
+        name: 'Shooting Star',
+        insight: 'Bearish exhaustion pattern where buyers pushed higher but sellers forced a weak close.',
+        url: 'https://www.investopedia.com/terms/s/shootingstar.asp',
+      };
+    }
+    return {
+      name: 'Inverted Hammer',
+      insight: 'Early aggressive buying tested higher levels, signaling possible bullish pressure building.',
+      url: 'https://www.investopedia.com/terms/i/invertedhammer.asp',
+    };
+  }
+
+  // 5. Marubozu (strong conviction candle, body >= 0.88 of entire range)
+  if (bodyRatio >= 0.88) {
+    return isGreen
+      ? {
+          name: 'Bullish Marubozu',
+          insight: 'Extreme buyer dominance with prices driving relentlessly higher from open to close.',
+          url: 'https://www.investopedia.com/terms/m/marubozu.asp',
+        }
+      : {
+          name: 'Bearish Marubozu',
+          insight: 'Extreme seller dominance with relentless distribution throughout the session.',
+          url: 'https://www.investopedia.com/terms/m/marubozu.asp',
+        };
+  }
+
+  // 6. Spinning Top (small body in middle, upper and lower shadows both noticeable)
+  if (bodyRatio <= 0.32 && upperShadow >= body * 0.8 && lowerShadow >= body * 0.8) {
+    return {
+      name: 'Spinning Top',
+      insight: 'Session of high volatility with equal push and pull, ending in consolidation.',
+      url: 'https://www.investopedia.com/terms/s/spinning-top.asp',
+    };
+  }
+
+  // Ordinary candle with no specific meaningful pattern
+  return null;
+}
 
 export const RANGES = ['1W', '1M', '3M', '6M', '1Y'] as const;
 export type Range = (typeof RANGES)[number];
@@ -38,6 +165,7 @@ export function LevelChart({
   onSelect,
   price,
   showVolume = true,
+  height = 280,
 }: {
   candles: Candle[];
   levels: PriceLevel[];
@@ -46,11 +174,12 @@ export function LevelChart({
   onSelect: (i: number) => void;
   price: number;
   showVolume?: boolean;
+  height?: number;
 }) {
   const c = useColors();
   const [w, setW] = useState<number>(0);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const H = 280;
+  const H = height;
   const padR = 52,
     padT = 10,
     padB = 22;
@@ -121,6 +250,10 @@ export function LevelChart({
   const last = view[view.length - 1]?.date ?? '';
 
   const hoveredCandle = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < view.length ? view[hoverIdx] : null;
+  const candlePattern = useMemo(
+    () => (hoverIdx !== null ? detectCandlestickPattern(view, hoverIdx) : null),
+    [view, hoverIdx]
+  );
   const hoverX = hoverIdx !== null ? x(hoverIdx) : 0;
   const hoverY = hoveredCandle ? y(hoveredCandle.close) : 0;
   const hoverDiff = hoveredCandle ? hoveredCandle.close - hoveredCandle.open : 0;
@@ -173,40 +306,22 @@ export function LevelChart({
             const actualRank = rank >= 0 ? rank : isSup ? supportLevels.findIndex((x) => x.price === l.price) : resistanceLevels.findIndex((x) => x.price === l.price);
             const cleanRank = actualRank >= 0 ? actualRank : 0;
             const isNearest3 = cleanRank < 3;
-            const shadeIdx = Math.min(2, cleanRank);
 
-            const bandFill = on ? c.highlightSoft : (isSup ? supFills[shadeIdx] : resFills[shadeIdx]);
-            const bandStroke = on ? c.highlight : (isSup ? supStrokes[shadeIdx] : resStrokes[shadeIdx]);
-
-            const topY = y(Math.max(l.high, l.price));
-            const botY = y(Math.min(l.low, l.price));
-            const spanH = Math.max(0, botY - topY);
-            const minH = isNearest3 ? 7 : 4;
-            const bandH = Math.max(minH, spanH);
-            const bandY = topY - (bandH - spanH) / 2;
+            const lineColor = on ? c.highlight : isSup ? c.support : c.resistance;
             const labelTag = isNearest3 ? `${isSup ? 'S' : 'R'}${cleanRank + 1}` : null;
 
             return (
               <React.Fragment key={`lv${i}`}>
-                {/* Horizontal Band Rect */}
-                <Rect
-                  x={0}
-                  width={plotW}
-                  y={bandY}
-                  height={bandH}
-                  fill={bandFill}
-                  opacity={on ? 0.9 : 0.85}
-                />
-                {/* Center Level Line */}
+                {/* Clean horizontal dotted level line (no cluttered background bands) */}
                 <Line
                   x1={0}
                   x2={plotW}
                   y1={y(l.price)}
                   y2={y(l.price)}
-                  stroke={bandStroke}
+                  stroke={lineColor}
                   strokeWidth={on ? 2 : isNearest3 ? 1.4 : 1}
-                  strokeDasharray={on ? undefined : isNearest3 ? '6,3' : '3,3'}
-                  opacity={selected === null || on ? 0.95 : 0.55}
+                  strokeDasharray={on ? undefined : isNearest3 ? '5,3' : '3,3'}
+                  opacity={selected === null || on ? 0.95 : 0.6}
                 />
                 {/* Axis Tag indicator */}
                 {labelTag && (
@@ -215,7 +330,7 @@ export function LevelChart({
                     y={y(l.price) + 3}
                     fontSize={8.5}
                     fontWeight="bold"
-                    fill={bandStroke}
+                    fill={lineColor}
                   >
                     {labelTag}
                   </SvgText>
@@ -439,6 +554,67 @@ export function LevelChart({
                   </Text>
                 )}
               </View>
+
+              {/* Candlestick Pattern One-Liner Analysis (shown only when meaningful) */}
+              {candlePattern && (
+                <View style={{ marginTop: 4, paddingTop: 3, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, gap: 1 }}>
+                  <Text style={{ fontFamily: F.b, fontSize: 10, color: c.highlight }}>
+                    {candlePattern.name}
+                  </Text>
+                  <Text numberOfLines={2} style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 12.5, color: c.foreground }}>
+                    {candlePattern.insight}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* Interactive Pattern Link Banner (when hovered on meaningful pattern) */}
+          {candlePattern && (
+            <View
+              style={{
+                position: 'absolute',
+                top: 4,
+                left: 6,
+                right: padR + 6,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: c.card,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 6,
+                borderWidth: 1,
+                borderColor: c.border,
+                shadowColor: c.ink,
+                shadowOpacity: 0.08,
+                shadowRadius: 3,
+                elevation: 3,
+                zIndex: 90,
+              }}
+            >
+              <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 3, backgroundColor: c.highlightSoft }}>
+                <Text style={{ fontFamily: F.b, fontSize: 9.5, color: c.highlight }}>
+                  {candlePattern.name}
+                </Text>
+              </View>
+              <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.r, fontSize: 10.5, color: c.foreground }}>
+                {candlePattern.insight}
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Learn more about ${candlePattern.name} pattern`}
+                onPress={() => {
+                  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                    window.open(candlePattern.url, '_blank', 'noopener,noreferrer');
+                  } else if (Linking && Linking.openURL) {
+                    Linking.openURL(candlePattern.url);
+                  }
+                }}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.7 : 1 })}
+              >
+                <Text style={{ fontFamily: F.b, fontSize: 10, color: c.highlight }}>Learn more ↗</Text>
+              </Pressable>
             </View>
           )}
         </View>

@@ -106,7 +106,14 @@ export function PortfolioImport() {
     if (!preview) return;
     tap(); setBusy('Saving...'); setError(null);
     const map: Record<string, Holding> = {};
-    preview.rows.forEach((r) => { map[r.symbol] = { shares: r.shares, averageCost: r.averageCost, currency: r.currency }; });
+    preview.rows.forEach((r) => {
+      map[r.symbol] = {
+        shares: r.shares,
+        averageCost: r.averageCost,
+        currency: r.currency,
+        lots: r.lots,
+      };
+    });
     let ok = false;
     try { ok = await importHoldings(map); } catch { ok = false; }
     setBusy(null);

@@ -12,7 +12,7 @@ import { DataFreshness } from '@/components/DataFreshness';
 import { HoldingEditor } from '@/components/HoldingEditor';
 import { PortfolioImport } from '@/components/PortfolioImport';
 import { signed } from '@/components/PortfolioSummary';
-import { fmtTime, groupTotals, positionPL, signTone, valuationPrice } from '@/lib/portfolio';
+import { calculateTaxLots, calculateYearlyTaxLiability, fmtTime, groupTotals, positionPL, signTone, valuationPrice, TAX_GUIDELINE, TAX_RATES } from '@/lib/portfolio';
 import { buildPortfolioCsv, localSnapshotDate } from '@/lib/portfolio-export';
 import { savePortfolioFile } from '@/lib/save-portfolio-file';
 import { currentAnalysis } from '@/lib/current-analysis';
@@ -48,6 +48,12 @@ export default function PortfolioScreen() {
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [expandedSymbols, setExpandedSymbols] = useState<Record<string, boolean>>({});
+  const toggleExpand = (sym: string) => {
+    tap();
+    setExpandedSymbols((prev) => ({ ...prev, [sym]: !prev[sym] }));
+  };
+  const [selectedTaxYear, setSelectedTaxYear] = useState<number>(2026);
 
   // Calculate positions
   const rows = useMemo(() => {
@@ -73,6 +79,19 @@ export default function PortfolioScreen() {
 
   const primaryTotal = currencyTotals[0];
   const totalValue = primaryTotal?.priced ? primaryTotal.value : 0;
+
+  const quotesMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    rows.forEach((r) => {
+      const p = r.valuation?.price ?? r.analysis?.price;
+      if (p) map[r.symbol] = p;
+    });
+    return map;
+  }, [rows]);
+
+  const yearlyTaxSummaries = useMemo(() => {
+    return calculateYearlyTaxLiability(holdings, quotesMap, 2026);
+  }, [holdings, quotesMap]);
 
   const refreshAll = async () => {
     if (busy || !heldSymbols.length) return;
@@ -316,6 +335,105 @@ export default function PortfolioScreen() {
           </Card>
         )}
 
+        {/* Main View: Tax Liability Summary by Year (Starting 2026) */}
+        {heldSymbols.length > 0 && yearlyTaxSummaries.length > 0 && (
+          <Card style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+              <View>
+                <Eyebrow>Federal Tax Liability</Eyebrow>
+                <Text style={{ fontFamily: F.b, fontSize: 18, color: c.foreground, marginTop: 2 }}>
+                  Tax Liability by Year
+                </Text>
+              </View>
+              {/* Year Selector Tabs (Starting from 2026) */}
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {yearlyTaxSummaries.map((s) => (
+                  <Pressable
+                    key={s.year}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View tax summary for ${s.year}`}
+                    onPress={() => { tap(); setSelectedTaxYear(s.year); }}
+                    style={({ pressed }) => ({
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                      backgroundColor: selectedTaxYear === s.year ? c.ink : c.secondary,
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: F.b,
+                        fontSize: 12,
+                        color: selectedTaxYear === s.year ? c.primaryForeground : c.foreground,
+                      }}
+                    >
+                      {s.year}{s.year === 2026 ? ' (Current)' : ''}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {(() => {
+              const currentSummary = yearlyTaxSummaries.find((s) => s.year === selectedTaxYear) ?? yearlyTaxSummaries[0]!;
+              return (
+                <View style={{ gap: 10 }}>
+                  {/* Big Total Tax Liability */}
+                  <View style={{ backgroundColor: c.secondary, borderRadius: 10, padding: 12, gap: 4 }}>
+                    <Text style={{ fontFamily: F.s, fontSize: 10.5, letterSpacing: 0.5, textTransform: 'uppercase', color: c.mutedForeground }}>
+                      Total Estimated Tax Liability ({currentSummary.year})
+                    </Text>
+                    <Text style={{ fontFamily: F.b, fontSize: 26, letterSpacing: -0.8, color: c.foreground, fontVariant: ['tabular-nums'] }}>
+                      {fmt(currentSummary.totalTaxLiability)} USD
+                    </Text>
+                    <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                      {currentSummary.year === 2026
+                        ? `Realized: ${fmt(currentSummary.realizedTaxLiability)} USD · Projected open positions: ${fmt(currentSummary.unrealizedTaxLiability)} USD`
+                        : `Realized from closed positions: ${fmt(currentSummary.realizedTaxLiability)} USD`}
+                    </Text>
+                  </View>
+
+                  {/* 2 Stat Cards: Short-Term vs Long-Term Liability */}
+                  <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                    {/* Short-Term Ordinary Income Tax Liability */}
+                    <View style={{ flex: 1, minWidth: 140, backgroundColor: c.secondary, borderRadius: 8, padding: 10, gap: 3 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#d97706' }} />
+                        <Text style={{ fontFamily: F.s, fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase', color: c.mutedForeground }}>
+                          Short-Term Tax (10%–37%)
+                        </Text>
+                      </View>
+                      <Text style={{ fontFamily: F.b, fontSize: 16, color: '#d97706', fontVariant: ['tabular-nums'] }}>
+                        {fmt(currentSummary.realizedShortTermTax + currentSummary.unrealizedShortTermTax)} USD
+                      </Text>
+                      <Text style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
+                        Held ≤ 1 year · ordinary rate
+                      </Text>
+                    </View>
+
+                    {/* Long-Term Preferential Capital Gains Tax Liability */}
+                    <View style={{ flex: 1, minWidth: 140, backgroundColor: c.secondary, borderRadius: 8, padding: 10, gap: 3 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.support }} />
+                        <Text style={{ fontFamily: F.s, fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase', color: c.mutedForeground }}>
+                          Long-Term Tax (0%/15%/20%)
+                        </Text>
+                      </View>
+                      <Text style={{ fontFamily: F.b, fontSize: 16, color: c.support, fontVariant: ['tabular-nums'] }}>
+                        {fmt(currentSummary.realizedLongTermTax + currentSummary.unrealizedLongTermTax)} USD
+                      </Text>
+                      <Text style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
+                        Held &gt; 1 year · lower rate
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })()}
+          </Card>
+        )}
+
         {/* Detailed Breakdown of Holdings */}
         {heldSymbols.length > 0 && (
           <View style={{ gap: 12 }}>
@@ -333,6 +451,7 @@ export default function PortfolioScreen() {
               const isLong = (holding?.shares ?? 0) >= 0;
               const isEditing = editingSymbol === symbol;
               const isConfirming = confirmClear === symbol;
+              const isExpanded = !!expandedSymbols[symbol];
 
               const plTone = result.ok ? signTone(result.pl) : 'flat';
               const plColor = plTone === 'up' ? c.support : plTone === 'down' ? c.resistance : c.mutedForeground;
@@ -340,6 +459,7 @@ export default function PortfolioScreen() {
               const invested = holding.shares * holding.averageCost;
               const marketVal = result.ok ? result.value : currentPrice ? holding.shares * currentPrice : 0;
               const weight = totalValue > 0 && marketVal > 0 ? (marketVal / totalValue) * 100 : null;
+              const taxLots = calculateTaxLots(holding, currentPrice ?? 0);
 
               return (
                 <FadeIn key={symbol} delay={idx * 40}>
@@ -374,21 +494,54 @@ export default function PortfolioScreen() {
                             <Feather name="arrow-up-right" size={16} color={c.highlight} />
                           </Pressable>
 
-                          {/* Long or Short Holding Badge */}
-                          <View
-                            style={{
-                              paddingHorizontal: 7,
-                              paddingVertical: 2,
-                              borderRadius: 4,
-                              backgroundColor: isLong ? 'rgba(46, 125, 107, 0.16)' : 'rgba(176, 74, 54, 0.16)',
-                              borderWidth: 1,
-                              borderColor: isLong ? 'rgba(46, 125, 107, 0.40)' : 'rgba(176, 74, 54, 0.40)',
-                            }}
-                          >
-                            <Text style={{ fontFamily: F.b, fontSize: 10.5, color: isLong ? c.support : c.resistance }}>
-                              {isLong ? '📈 LONG' : '📉 SHORT'}
-                            </Text>
-                          </View>
+                          {/* Long or Short Holding Badge / Tax Lot Classification */}
+                          {taxLots.longTermShares > 0 && taxLots.shortTermShares > 0 ? (
+                            <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+                              <View
+                                style={{
+                                  paddingHorizontal: 7,
+                                  paddingVertical: 2,
+                                  borderRadius: 4,
+                                  backgroundColor: 'rgba(46, 125, 107, 0.16)',
+                                  borderWidth: 1,
+                                  borderColor: 'rgba(46, 125, 107, 0.40)',
+                                }}
+                              >
+                                <Text style={{ fontFamily: F.b, fontSize: 10, color: c.support }}>
+                                  📈 LONG-TERM ({fmt(taxLots.longTermShares, 2)} sh)
+                                </Text>
+                              </View>
+                              <View
+                                style={{
+                                  paddingHorizontal: 7,
+                                  paddingVertical: 2,
+                                  borderRadius: 4,
+                                  backgroundColor: 'rgba(217, 119, 6, 0.16)',
+                                  borderWidth: 1,
+                                  borderColor: 'rgba(217, 119, 6, 0.40)',
+                                }}
+                              >
+                                <Text style={{ fontFamily: F.b, fontSize: 10, color: '#d97706' }}>
+                                  ⏱️ SHORT-TERM ({fmt(taxLots.shortTermShares, 2)} sh)
+                                </Text>
+                              </View>
+                            </View>
+                          ) : (
+                            <View
+                              style={{
+                                paddingHorizontal: 7,
+                                paddingVertical: 2,
+                                borderRadius: 4,
+                                backgroundColor: taxLots.longTermShares > 0 ? 'rgba(46, 125, 107, 0.16)' : 'rgba(217, 119, 6, 0.16)',
+                                borderWidth: 1,
+                                borderColor: taxLots.longTermShares > 0 ? 'rgba(46, 125, 107, 0.40)' : 'rgba(217, 119, 6, 0.40)',
+                              }}
+                            >
+                              <Text style={{ fontFamily: F.b, fontSize: 10.5, color: taxLots.longTermShares > 0 ? c.support : '#d97706' }}>
+                                {taxLots.longTermShares > 0 ? '📈 LONG-TERM (>1 yr)' : '⏱️ SHORT-TERM (≤1 yr)'}
+                              </Text>
+                            </View>
+                          )}
 
                           {weight !== null && (
                             <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: c.secondary }}>
@@ -455,6 +608,172 @@ export default function PortfolioScreen() {
                         valueColor={result.ok ? plColor : undefined}
                       />
                     </View>
+
+                    {/* Expansion Button for Tax Lots & Liabilities */}
+                    <Pressable
+                      testID={`toggle-lots-${symbol}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Toggle tax lots and liability details for ${symbol}`}
+                      onPress={() => toggleExpand(symbol)}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        backgroundColor: c.secondary,
+                        borderRadius: 8,
+                        paddingVertical: 9,
+                        paddingHorizontal: 11,
+                        opacity: pressed ? 0.75 : 1,
+                      })}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Feather name="layers" size={13} color={c.highlight} />
+                        <Text style={{ fontFamily: F.b, fontSize: 12, color: c.foreground }}>
+                          Tax Lots & Liability Status ({taxLots.lots.length} lot{taxLots.lots.length === 1 ? '' : 's'})
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text style={{ fontFamily: F.m, fontSize: 11, color: c.mutedForeground }}>
+                          {isExpanded ? 'Collapse' : 'Expand Details'}
+                        </Text>
+                        <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={14} color={c.mutedForeground} />
+                      </View>
+                    </Pressable>
+
+                    {/* Detailed Tax Lots Breakdown upon Expansion */}
+                    {isExpanded && (
+                      <View style={{ backgroundColor: c.secondary, borderRadius: 10, padding: 10, gap: 10 }}>
+                        {/* Position Level Summary (Long vs Short Term) */}
+                        <View style={{ gap: 6 }}>
+                          {taxLots.longTermShares > 0 && (
+                            <View style={{ backgroundColor: c.card, borderRadius: 8, padding: 8, gap: 4, borderWidth: 1, borderColor: 'rgba(46, 125, 107, 0.3)' }}>
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.support }} />
+                                  <Text style={{ fontFamily: F.b, fontSize: 12, color: c.foreground }}>
+                                    Long-Term Holding (&gt; 1 year)
+                                  </Text>
+                                </View>
+                                <Text style={{ fontFamily: F.b, fontSize: 12, color: taxLots.longTermPL >= 0 ? c.support : c.resistance }}>
+                                  {signed(taxLots.longTermPL)} ({taxLots.longTermPct === null ? 'N/A' : `${signed(taxLots.longTermPct)}%`})
+                                </Text>
+                              </View>
+                              <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                                {fmt(taxLots.longTermShares, 4)} shares · Invested {fmt(taxLots.longTermInvested)} {holding.currency} · Est. Tax: {fmt(taxLots.longTermTaxLiability)} {holding.currency}
+                              </Text>
+                              <Text style={{ fontFamily: F.m, fontSize: 10.5, color: c.support }}>
+                                ✓ Qualifies for lower federal capital gains rates (0%, 15%, or 20%)
+                              </Text>
+                            </View>
+                          )}
+
+                          {taxLots.shortTermShares > 0 && (
+                            <View style={{ backgroundColor: c.card, borderRadius: 8, padding: 8, gap: 4, borderWidth: 1, borderColor: 'rgba(217, 119, 6, 0.3)' }}>
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#d97706' }} />
+                                  <Text style={{ fontFamily: F.b, fontSize: 12, color: c.foreground }}>
+                                    Short-Term Holding (≤ 1 year)
+                                  </Text>
+                                </View>
+                                <Text style={{ fontFamily: F.b, fontSize: 12, color: taxLots.shortTermPL >= 0 ? c.support : c.resistance }}>
+                                  {signed(taxLots.shortTermPL)} ({taxLots.shortTermPct === null ? 'N/A' : `${signed(taxLots.shortTermPct)}%`})
+                                </Text>
+                              </View>
+                              <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                                {fmt(taxLots.shortTermShares, 4)} shares · Invested {fmt(taxLots.shortTermInvested)} {holding.currency} · Est. Tax: {fmt(taxLots.shortTermTaxLiability)} {holding.currency}
+                              </Text>
+                              <Text style={{ fontFamily: F.m, fontSize: 10.5, color: '#d97706' }}>
+                                ℹ Gains taxed at ordinary federal income tax rates (10% to 37%)
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+
+                        {/* Individual Tax Lots Table */}
+                        <View style={{ gap: 6 }}>
+                          <Text style={{ fontFamily: F.b, fontSize: 11, letterSpacing: 0.5, textTransform: 'uppercase', color: c.mutedForeground }}>
+                            Individual Purchase & Sale Lots ({taxLots.lots.length})
+                          </Text>
+                          {taxLots.lots.map((lot, lIdx) => (
+                            <View
+                              key={lot.id || `lot-${lIdx}`}
+                              style={{
+                                backgroundColor: c.card,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: c.border,
+                                padding: 9,
+                                gap: 6,
+                              }}
+                            >
+                              {/* Lot Top: Lot #, Dates, Realized/Unrealized badge, Long/Short badge */}
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                  <Text style={{ fontFamily: F.b, fontSize: 11.5, color: c.foreground }}>
+                                    Lot #{lIdx + 1}
+                                  </Text>
+                                  <View
+                                    style={{
+                                      paddingHorizontal: 5,
+                                      paddingVertical: 1,
+                                      borderRadius: 3,
+                                      backgroundColor: lot.isSold ? 'rgba(100, 116, 139, 0.15)' : 'rgba(46, 125, 107, 0.15)',
+                                    }}
+                                  >
+                                    <Text style={{ fontFamily: F.b, fontSize: 9, color: lot.isSold ? c.mutedForeground : c.support }}>
+                                      {lot.isSold ? 'Sold / Realized' : 'Open / Unrealized'}
+                                    </Text>
+                                  </View>
+                                  <View
+                                    style={{
+                                      paddingHorizontal: 5,
+                                      paddingVertical: 1,
+                                      borderRadius: 3,
+                                      backgroundColor: lot.isLongTerm ? 'rgba(46, 125, 107, 0.15)' : 'rgba(217, 119, 6, 0.15)',
+                                    }}
+                                  >
+                                    <Text style={{ fontFamily: F.b, fontSize: 9, color: lot.isLongTerm ? c.support : '#d97706' }}>
+                                      {lot.isLongTerm ? 'Long (>1y)' : 'Short (≤1y)'}
+                                    </Text>
+                                  </View>
+                                </View>
+                                <Text style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
+                                  Held {lot.holdingDays} days
+                                </Text>
+                              </View>
+
+                              {/* Dates & Prices */}
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+                                <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                                  Bought: <Text style={{ fontFamily: F.m, color: c.foreground }}>{lot.date}</Text> @ {fmt(lot.price)}
+                                </Text>
+                                <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                                  {lot.isSold
+                                    ? `Sold: ${lot.soldDate} @ ${fmt(lot.exitPrice)}`
+                                    : `Open @ ${fmt(lot.exitPrice)} (Current)`}
+                                </Text>
+                              </View>
+
+                              {/* Shares, Gain/Loss, and Tax Liability */}
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 5 }}>
+                                <Text style={{ fontFamily: F.m, fontSize: 11, color: c.foreground }}>
+                                  {fmt(lot.shares, 4)} shares · P/L:{' '}
+                                  <Text style={{ fontFamily: F.b, color: lot.pl >= 0 ? c.support : c.resistance }}>
+                                    {signed(lot.pl)} ({lot.pct === null ? 'N/A' : `${signed(lot.pct)}%`})
+                                  </Text>
+                                </Text>
+                                <Text style={{ fontFamily: F.b, fontSize: 11, color: lot.taxLiability > 0 ? c.resistance : c.mutedForeground }}>
+                                  {lot.taxLiability > 0
+                                    ? `Est. Tax: ${fmt(lot.taxLiability)} ${holding.currency}`
+                                    : 'Tax: $0.00 (Loss)'}
+                                </Text>
+                              </View>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
 
                     {/* Valuation status timestamp */}
                     {valuation && (

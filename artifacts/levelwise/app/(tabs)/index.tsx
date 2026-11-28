@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useGetStockAnalysis, useRefreshStockAnalysis, getGetStockAnalysisQueryKey } from '@workspace/api-client-react';
@@ -11,6 +11,7 @@ import { Card, Disclaimer, ErrorPanel, Eyebrow, F, FadeIn, Pulse, Segmented, fmt
 import { ChartLegend, LevelChart, RANGES, Range } from '@/components/LevelChart';
 import { DataFreshness } from '@/components/DataFreshness';
 import { PortfolioSummary } from '@/components/PortfolioSummary';
+import { FutureEventsCard } from '@/components/FutureEventsCard';
 import { PriceLadder } from '@/components/PriceLadder';
 import { fmtTime, normalizeTicker, valuationPrice } from '@/lib/portfolio';
 import { currentAnalysis } from '@/lib/current-analysis';
@@ -199,9 +200,14 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
   data: StockAnalysis; range: Range; setRange: (r: Range) => void; selected: number | null; setSelected: (i: number | null) => void;
 }) {
   const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [showVolume, setShowVolume] = useState<boolean>(true);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
   const quote = valuationPrice(data);
   const up = data.change >= 0;
+
+  const fullScreenHeight = Math.max(380, Math.min(620, windowHeight - (Platform.OS === 'web' ? 210 : insets.top + insets.bottom + 150)));
   const { nearestSup, nearestRes } = useMemo(() => {
     let s: { l: PriceLevel; i: number } | null = null;
     let r: { l: PriceLevel; i: number } | null = null;
@@ -237,13 +243,8 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
             {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
           </Text>
         </View>
-        <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginTop: 4 }}>
-          {data.symbol} · prev close {fmt(data.previousClose)} · {data.source}
-        </Text>
         <Text testID="quote-timestamp" style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginTop: 4 }}>
-          {quote?.basis === 'market'
-            ? `Quote as of ${fmtTime(quote.asOf)} · May be delayed; refresh for the latest available price.`
-            : 'No usable market quote is cached. Showing the completed daily close; refresh to request a quote.'}
+          {data.symbol} · prev close {fmt(data.previousClose)} · {quote?.basis === 'market' ? `as of ${fmtTime(quote.asOf)}` : `as of ${data.asOf}`} · Yahoo Finance
         </Text>
       </FadeIn>
 
@@ -253,8 +254,131 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
             <View style={{ flex: 1, minWidth: 200 }}>
               <Segmented testID="range-filter" options={RANGES} value={range} onChange={setRange} />
             </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                testID="toggle-volume"
+                accessibilityRole="button"
+                accessibilityLabel={showVolume ? 'Hide volume overlay' : 'Show volume overlay'}
+                onPress={() => { tap(); setShowVolume(!showVolume); }}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 9,
+                  backgroundColor: showVolume ? c.primary : c.secondary,
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Feather name="bar-chart-2" size={13} color={showVolume ? c.primaryForeground : c.foreground} />
+                <Text style={{ fontFamily: F.s, fontSize: 11.5, color: showVolume ? c.primaryForeground : c.foreground }}>
+                  Vol {showVolume ? 'ON' : 'OFF'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                testID="toggle-fullscreen"
+                accessibilityRole="button"
+                accessibilityLabel={isFullScreen ? 'Exit full screen' : 'Expand graph to full screen'}
+                onPress={() => { tap(); setIsFullScreen(!isFullScreen); }}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 9,
+                  backgroundColor: isFullScreen ? c.primary : c.secondary,
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Feather name={isFullScreen ? 'minimize-2' : 'maximize-2'} size={13} color={isFullScreen ? c.primaryForeground : c.foreground} />
+                <Text style={{ fontFamily: F.s, fontSize: 11.5, color: isFullScreen ? c.primaryForeground : c.foreground }}>
+                  {isFullScreen ? 'Exit Full' : 'Full Screen'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+          <LevelChart
+            candles={data.candles}
+            levels={data.levels}
+            range={range}
+            selected={selected}
+            onSelect={select}
+            price={data.price}
+            showVolume={showVolume}
+          />
+          <ChartLegend showVolume={showVolume} />
+          <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 16, color: c.mutedForeground }}>
+            Range only changes what you see. Levels and indicators are always computed on the full {data.candles.length}-session history.
+          </Text>
+        </Card>
+      </FadeIn>
+
+      {/* Full Screen Graph Modal View */}
+      <Modal
+        visible={isFullScreen}
+        animationType="fade"
+        onRequestClose={() => setIsFullScreen(false)}
+        transparent={false}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: c.background,
+            paddingTop: Math.max(16, insets.top),
+            paddingBottom: Math.max(16, insets.bottom),
+            paddingHorizontal: 16,
+          }}
+        >
+          {/* Top Info & Exit Bar */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingBottom: 12,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+              <Text style={{ fontFamily: F.b, fontSize: 22, color: c.foreground }}>{data.symbol}</Text>
+              <Text style={{ fontFamily: F.b, fontSize: 18, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.price)}</Text>
+              <Text style={{ fontFamily: F.s, fontSize: 13, color: up ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+                {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
+              </Text>
+            </View>
+
             <Pressable
-              testID="toggle-volume"
+              testID="exit-fullscreen-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Toggle back from full screen"
+              onPress={() => { tap(); setIsFullScreen(false); }}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 8,
+                backgroundColor: c.secondary,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Feather name="minimize-2" size={14} color={c.foreground} />
+              <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>Exit Full Screen</Text>
+            </Pressable>
+          </View>
+
+          {/* Full Screen Controls */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginVertical: 10 }}>
+            <View style={{ flex: 1, minWidth: 200 }}>
+              <Segmented testID="range-filter-fullscreen" options={RANGES} value={range} onChange={setRange} />
+            </View>
+            <Pressable
+              testID="toggle-volume-fullscreen"
               accessibilityRole="button"
               accessibilityLabel={showVolume ? 'Hide volume overlay' : 'Show volume overlay'}
               onPress={() => { tap(); setShowVolume(!showVolume); }}
@@ -275,21 +399,27 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
               </Text>
             </Pressable>
           </View>
-          <LevelChart
-            candles={data.candles}
-            levels={data.levels}
-            range={range}
-            selected={selected}
-            onSelect={select}
-            price={data.price}
-            showVolume={showVolume}
-          />
-          <ChartLegend showVolume={showVolume} />
-          <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 16, color: c.mutedForeground }}>
-            Range only changes what you see. Levels and indicators are always computed on the full {data.candles.length}-session history.
-          </Text>
-        </Card>
-      </FadeIn>
+
+          {/* Expanded Chart Canvas */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+            <LevelChart
+              candles={data.candles}
+              levels={data.levels}
+              range={range}
+              selected={selected}
+              onSelect={select}
+              price={data.price}
+              showVolume={showVolume}
+              height={fullScreenHeight}
+            />
+            <ChartLegend showVolume={showVolume} />
+
+            {sel && selected !== null && (
+              <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={`fs-${selected}`} />
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
 
       <FadeIn delay={140} style={{ flexDirection: 'row', gap: 10 }}>
         <NearestTile label="Nearest support" item={nearestSup} color={c.support} soft={c.supportSoft} onPress={select} />
@@ -308,6 +438,11 @@ function Analysis({ data, range, setRange, selected, setSelected }: {
       </FadeIn>
 
       {sel && selected !== null && <Inspector level={sel} tolerance={data.tolerance} price={data.price} onClose={() => setSelected(null)} key={selected} />}
+
+      {/* Calendar & Significant Future Events (Earnings, Dividend, Catalysts, Big News) */}
+      <FadeIn delay={190}>
+        <FutureEventsCard symbol={data.symbol} />
+      </FadeIn>
 
       <FadeIn delay={200}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>

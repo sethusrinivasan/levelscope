@@ -1,4 +1,4 @@
-import { normalizeTicker, validateHolding } from '../context/portfolio-state';
+import { normalizeTicker, validateHolding, type PurchaseLot } from '../context/portfolio-state';
 
 export const IMPORT_MAX_BYTES = 1024 * 1024;
 export const IMPORT_MAX_ROWS = 5000;
@@ -16,6 +16,7 @@ export type ImportedPosition = {
   rowCount: number;
   firstDate: string;
   lastDate: string;
+  lots?: PurchaseLot[];
 };
 export type ImportPreview = { rowCount: number; positions: ImportedPosition[] };
 type CsvRow = { cells: string[]; line: number };
@@ -97,21 +98,51 @@ export function parsePortfolioCsv(input: string): ImportPreview {
   const header = rows.shift();
   const expected = ['date', 'stockticker', 'quantity', 'purchaseprice'];
   const names = header?.cells.map(c => c.replace(/\s/g, '').toLowerCase()) ?? [];
-  if (names.length !== 4 || new Set(names).size !== 4 || expected.some(n => !names.includes(n))) {
-    throw new Error('CSV header must contain exactly Date,StockTicker,Quantity,PurchasePrice.');
+  const has4 = names.length === 4 && new Set(names).size === 4 && expected.every(n => names.includes(n));
+  const hasSoldDate = names.includes('solddate') || names.includes('saledate');
+  const hasSoldPrice = names.includes('soldprice') || names.includes('saleprice');
+  const hasExtra = (names.length === 5 && hasSoldDate) || (names.length === 6 && hasSoldDate && hasSoldPrice);
+  if (!has4 && !hasExtra) {
+    throw new Error('CSV header must contain Date,StockTicker,Quantity,PurchasePrice (and optional SoldDate,SoldPrice).');
   }
   if (!rows.length) throw new Error('The CSV contains no purchases. Add at least one purchase row.');
-  const column = Object.fromEntries(expected.map(n => [n, names.indexOf(n)]));
+
+  const colDate = names.indexOf('date');
+  const colTicker = names.indexOf('stockticker');
+  const colQty = names.indexOf('quantity');
+  const colPrice = names.indexOf('purchaseprice');
+  const colSoldDate = names.indexOf('solddate') >= 0 ? names.indexOf('solddate') : names.indexOf('saledate');
+  const colSoldPrice = names.indexOf('soldprice') >= 0 ? names.indexOf('soldprice') : names.indexOf('saleprice');
+
   const positions = new Map<string, ImportedPosition>();
   for (const row of rows) {
-    if (row.cells.length !== 4) throw new Error(`Line ${row.line}: expected 4 columns. Quote any number containing a comma.`);
-    const date = purchaseDate(row.cells[column.date!]!, row.line);
+    if (row.cells.length !== names.length) {
+      throw new Error(`Line ${row.line}: expected ${names.length} columns. Quote any number containing a comma.`);
+    }
+    const date = purchaseDate(row.cells[colDate!]!, row.line);
     let symbol: string;
-    try { symbol = normalizeTicker(row.cells[column.stockticker!]!); }
+    try { symbol = normalizeTicker(row.cells[colTicker!]!); }
     catch { throw new Error(`Line ${row.line}: StockTicker is not a valid Yahoo Finance symbol.`); }
-    const quantity = decimal(row.cells[column.quantity!]!, 'Quantity', row.line);
+    const quantity = decimal(row.cells[colQty!]!, 'Quantity', row.line);
     if (quantity <= 0) throw new Error(`Line ${row.line}: Quantity must be greater than zero. This import supports purchases, not sales.`);
-    const price = decimal(row.cells[column.purchaseprice!]!, 'PurchasePrice', row.line);
+    const price = decimal(row.cells[colPrice!]!, 'PurchasePrice', row.line);
+
+    let soldDate = '';
+    if (colSoldDate >= 0) {
+      const soldRaw = row.cells[colSoldDate]?.trim() ?? '';
+      if (soldRaw !== '') {
+        soldDate = purchaseDate(soldRaw, row.line);
+      }
+    }
+
+    let soldPrice: number | undefined = undefined;
+    if (colSoldPrice >= 0) {
+      const spRaw = row.cells[colSoldPrice]?.trim() ?? '';
+      if (spRaw !== '') {
+        soldPrice = decimal(spRaw, 'SoldPrice', row.line);
+      }
+    }
+
     const prior = positions.get(symbol);
     const shares = (prior?.shares ?? 0) + quantity;
     const invested = (prior?.invested ?? 0) + quantity * price;
@@ -124,10 +155,23 @@ export function parsePortfolioCsv(input: string): ImportPreview {
     const averageCost = prior ? invested / shares : price;
     try { validateHolding({ shares, averageCost, currency: 'USD' }); }
     catch { throw new Error(`Line ${row.line}: purchase totals exceed supported numeric limits.`); }
+
+    const lot: PurchaseLot = {
+      id: `lot-${row.line}`,
+      date,
+      shares: quantity,
+      price,
+      soldDate: soldDate || '',
+      soldPrice,
+    };
+
+    const lots = prior?.lots ? [...prior.lots, lot] : [lot];
+
     positions.set(symbol, {
       symbol, shares, averageCost, invested, rowCount: (prior?.rowCount ?? 0) + 1,
       firstDate: prior && prior.firstDate < date ? prior.firstDate : date,
       lastDate: prior && prior.lastDate > date ? prior.lastDate : date,
+      lots,
     });
     if (positions.size > IMPORT_MAX_SYMBOLS) throw new Error(`Import at most ${IMPORT_MAX_SYMBOLS} unique tickers at a time.`);
   }

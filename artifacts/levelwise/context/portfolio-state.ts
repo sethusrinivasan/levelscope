@@ -1,7 +1,18 @@
+export interface PurchaseLot {
+  id?: string;
+  date: string; // YYYY-MM-DD (bought date)
+  shares: number;
+  price: number; // cost basis
+  soldDate?: string; // YYYY-MM-DD or "" if not sold
+  soldPrice?: number; // selling price per share if sold
+}
+
 export interface Holding {
   shares: number;
   averageCost: number;
   currency: string;
+  purchaseDate?: string;
+  lots?: PurchaseLot[];
 }
 
 export interface PortfolioState {
@@ -12,7 +23,7 @@ export interface PortfolioState {
 
 export const PORTFOLIO_KEY = 'levelwise.portfolio.v1';
 export const LEGACY_WATCHLIST_KEY = 'levelwise.watchlist.v1';
-const STARTERS = ['NVDA', 'MSFT', 'AMZN', 'PLTR', 'GOOG', 'HOOD'];
+const STARTERS = ['NVDA', 'MSFT', 'AMZN', 'PLTR', 'GOOG', 'HOOD', 'ANT', 'META', 'TSLA', 'SPCX'];
 export const emptyPortfolio = (): PortfolioState => ({ version: 1, watchlist: [], holdings: {} });
 
 export function normalizeTicker(value: string): string {
@@ -34,7 +45,33 @@ export function validateHolding(value: Holding): Holding {
   if (typeof value.currency !== 'string' || !/^[A-Za-z]{3,8}$/.test(value.currency)) {
     throw new Error('The stock currency is required before saving a holding.');
   }
-  return { shares: value.shares, averageCost: value.averageCost, currency: value.currency };
+  const result: Holding = { shares: value.shares, averageCost: value.averageCost, currency: value.currency };
+  if (typeof value.purchaseDate === 'string' && value.purchaseDate.trim()) {
+    result.purchaseDate = value.purchaseDate.trim();
+  }
+  if (Array.isArray(value.lots) && value.lots.length > 0) {
+    result.lots = value.lots
+      .filter((l) => Number.isFinite(l.shares) && l.shares > 0 && Number.isFinite(l.price) && l.price >= 0)
+      .map((l) => {
+        const soldDate = typeof l.soldDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.soldDate.trim())
+          ? l.soldDate.trim()
+          : '';
+        const lot: PurchaseLot = {
+          id: l.id || String(Math.random()),
+          date: typeof l.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.date.trim())
+            ? l.date.trim()
+            : new Date().toISOString().slice(0, 10),
+          shares: Number(l.shares),
+          price: Number(l.price),
+          soldDate,
+        };
+        if (Number.isFinite(l.soldPrice) && Number(l.soldPrice) >= 0) {
+          lot.soldPrice = Number(l.soldPrice);
+        }
+        return lot;
+      });
+  }
+  return result;
 }
 
 function tickers(value: unknown): string[] {
