@@ -275,11 +275,18 @@ export function LevelChart({
   const first = view[0]?.date ?? '';
   const last = view[view.length - 1]?.date ?? '';
 
-  const hoveredCandle = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < view.length ? view[hoverIdx] : null;
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
+
   const candlePatterns = useMemo(() => {
     return view.map((_, idx) => detectCandlestickPattern(view, idx));
   }, [view]);
-  const candlePattern = hoverIdx !== null ? candlePatterns[hoverIdx] ?? null : null;
+
+  const activeIdx = hoverIdx !== null ? hoverIdx : pinnedIdx;
+  const activeCandle = activeIdx !== null && activeIdx >= 0 && activeIdx < view.length ? view[activeIdx] : null;
+  const activePattern = activeIdx !== null ? candlePatterns[activeIdx] ?? null : null;
+  const hoverPattern = hoverIdx !== null ? candlePatterns[hoverIdx] ?? null : null;
+
+  const hoveredCandle = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < view.length ? view[hoverIdx] : null;
   const hoverX = hoverIdx !== null ? x(hoverIdx) : 0;
   const hoverY = hoveredCandle ? y(hoveredCandle.close) : 0;
   const hoverDiff = hoveredCandle ? hoveredCandle.close - hoveredCandle.open : 0;
@@ -295,6 +302,15 @@ export function LevelChart({
     }
   };
 
+  const handleClick = (evt: any) => {
+    const locX = evt?.nativeEvent?.locationX ?? evt?.nativeEvent?.offsetX;
+    if (typeof locX === 'number' && plotW > 0 && view.length > 0) {
+      const clamped = Math.max(0, Math.min(locX, plotW));
+      const idx = Math.min(view.length - 1, Math.max(0, Math.floor(clamped / step)));
+      setPinnedIdx((prev) => (prev === idx ? null : idx));
+    }
+  };
+
   const clearHover = () => setHoverIdx(null);
 
   const pointerProps: any =
@@ -302,6 +318,7 @@ export function LevelChart({
       ? {
           onPointerMove: handlePointer,
           onPointerLeave: clearHover,
+          onClick: handleClick,
         }
       : {
           onTouchMove: handlePointer,
@@ -310,13 +327,14 @@ export function LevelChart({
         };
 
   return (
-    <View
-      onLayout={(ev) => setW(ev.nativeEvent.layout.width)}
-      style={{ height: H, position: 'relative' }}
-      {...pointerProps}
-    >
-      {w > 0 && (
-        <Svg width={w} height={H}>
+    <View style={{ gap: 8 }}>
+      <View
+        onLayout={(ev) => setW(ev.nativeEvent.layout.width)}
+        style={{ height: H, position: 'relative' }}
+        {...pointerProps}
+      >
+        {w > 0 && (
+          <Svg width={w} height={H}>
           {ticks.map((t, i) => (
             <React.Fragment key={i}>
               <Line x1={0} x2={plotW} y1={y(t)} y2={y(t)} stroke={c.grid} strokeWidth={1} />
@@ -403,6 +421,8 @@ export function LevelChart({
             const bh = Math.max(1, Math.abs(y(k.open) - y(k.close)));
             const pat = candlePatterns[i];
             const isHovered = hoverIdx === i;
+            const isPinned = pinnedIdx === i;
+            const isSelectedCandle = isHovered || isPinned;
             return (
               <React.Fragment key={k.date}>
                 {/* Visual border wrapper for candles with pattern commentary to invite curiosity */}
@@ -413,20 +433,20 @@ export function LevelChart({
                     width={Math.max(bw + 7, 12)}
                     height={Math.max(14, y(k.low) - y(k.high) + 8)}
                     rx={4}
-                    fill={isHovered ? 'rgba(245, 158, 11, 0.22)' : 'rgba(245, 158, 11, 0.08)'}
-                    stroke={isHovered ? '#F59E0B' : 'rgba(245, 158, 11, 0.65)'}
-                    strokeWidth={isHovered ? 1.6 : 1}
-                    strokeDasharray={isHovered ? undefined : '2,2'}
+                    fill={isSelectedCandle ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.08)'}
+                    stroke={isSelectedCandle ? '#F59E0B' : 'rgba(245, 158, 11, 0.65)'}
+                    strokeWidth={isSelectedCandle ? 1.8 : 1}
+                    strokeDasharray={isSelectedCandle ? undefined : '2,2'}
                   />
                 )}
                 {pat && (
                   <Rect
-                    x={x(i) - 2}
-                    y={y(k.high) - 9}
-                    width={4}
-                    height={4}
-                    rx={2}
-                    fill={isHovered ? '#F59E0B' : 'rgba(245, 158, 11, 0.85)'}
+                    x={x(i) - (isPinned ? 3 : 2)}
+                    y={y(k.high) - (isPinned ? 11 : 9)}
+                    width={isPinned ? 6 : 4}
+                    height={isPinned ? 6 : 4}
+                    rx={isPinned ? 3 : 2}
+                    fill={isSelectedCandle ? '#F59E0B' : 'rgba(245, 158, 11, 0.85)'}
                   />
                 )}
                 <Line x1={x(i)} x2={x(i)} y1={y(k.high)} y2={y(k.low)} stroke={col} strokeWidth={1} />
@@ -553,14 +573,14 @@ export function LevelChart({
                 styles.tooltip,
                 {
                   backgroundColor: c.card,
-                  borderColor: candlePattern ? '#F59E0B' : c.border,
-                  borderWidth: candlePattern ? 1.4 : 1,
+                  borderColor: hoverPattern ? '#F59E0B' : c.border,
+                  borderWidth: hoverPattern ? 1.4 : 1,
                   shadowColor: c.ink,
-                  width: candlePattern ? 245 : 180,
+                  width: hoverPattern ? 245 : 180,
                   ...(hoverX > plotW * 0.52
-                    ? { left: Math.max(8, hoverX - (candlePattern ? 255 : 190)) }
-                    : { left: Math.min(plotW - (candlePattern ? 250 : 185), hoverX + 14) }),
-                  top: Math.max(padT + (candlePattern ? 52 : 4), Math.min(plotH - (candlePattern ? 175 : 95), hoverY - 45)),
+                    ? { left: Math.max(8, hoverX - (hoverPattern ? 255 : 190)) }
+                    : { left: Math.min(plotW - (hoverPattern ? 250 : 185), hoverX + 14) }),
+                  top: Math.max(padT + (hoverPattern ? 52 : 4), Math.min(plotH - (hoverPattern ? 175 : 95), hoverY - 45)),
                 },
               ]}
             >
@@ -609,85 +629,133 @@ export function LevelChart({
                 )}
               </View>
 
-              {/* Candlestick Pattern Detailed Analysis & Expected Next (never truncated) */}
-              {candlePattern && (
-                <View style={{ marginTop: 5, paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, gap: 2.5 }}>
+              {/* Candlestick Pattern in Tooltip with Tap-to-Pin Hint */}
+              {hoverPattern && (
+                <View style={{ marginTop: 5, paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                     <Text style={{ fontFamily: F.b, fontSize: 10.5, color: '#F59E0B' }}>
-                      {candlePattern.name}
+                      {hoverPattern.name}
                     </Text>
                     <View style={{ paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, backgroundColor: 'rgba(245, 158, 11, 0.15)' }}>
                       <Text style={{ fontFamily: F.b, fontSize: 8.5, color: '#F59E0B' }}>
-                        {candlePattern.category}
+                        {hoverPattern.category}
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 13, color: c.foreground }}>
-                    <Text style={{ fontFamily: F.b, color: c.mutedForeground }}>Analysis: </Text>
-                    {candlePattern.insight}
+                  <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 12.5, color: c.foreground }}>
+                    {hoverPattern.insight}
                   </Text>
-                  <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 13, color: c.foreground }}>
-                    <Text style={{ fontFamily: F.b, color: '#F59E0B' }}>Expected next: </Text>
-                    {candlePattern.expectation}
+                  <Text style={{ fontFamily: F.m, fontSize: 9, color: '#F59E0B', marginTop: 1 }}>
+                    {pinnedIdx === hoverIdx ? '📌 Pinned · See full card below' : '💡 Click candle to pin & open link below'}
                   </Text>
                 </View>
               )}
             </View>
           )}
+        </View>
+      )}
+    </View>
 
-          {/* Interactive Pattern Link Banner (when hovered on meaningful pattern) */}
-          {candlePattern && (
-            <View
-              style={{
-                position: 'absolute',
-                top: 4,
-                left: 6,
-                right: padR + 6,
-                backgroundColor: c.card,
-                paddingHorizontal: 9,
-                paddingVertical: 5,
-                borderRadius: 7,
-                borderWidth: 1,
-                borderColor: '#F59E0B',
-                shadowColor: c.ink,
-                shadowOpacity: 0.12,
-                shadowRadius: 4,
-                elevation: 4,
-                zIndex: 90,
-                gap: 2,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 3, backgroundColor: 'rgba(245, 158, 11, 0.18)' }}>
-                    <Text style={{ fontFamily: F.b, fontSize: 10, color: '#F59E0B' }}>
-                      {candlePattern.name}
-                    </Text>
-                  </View>
-                  <Text style={{ fontFamily: F.s, fontSize: 9.5, color: c.mutedForeground }}>
-                    · {candlePattern.category}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Learn more about ${candlePattern.name} pattern`}
-                  onPress={() => {
-                    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                      window.open(candlePattern.url, '_blank', 'noopener,noreferrer');
-                    } else if (Linking && Linking.openURL) {
-                      Linking.openURL(candlePattern.url);
-                    }
-                  }}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.7 : 1 })}
-                >
-                  <Text style={{ fontFamily: F.b, fontSize: 10, color: '#F59E0B' }}>Learn more ↗</Text>
-                </Pressable>
+    {/* Persistent Candle Pattern Inspector Card (pinned or hovered) */}
+      {activePattern && (
+        <View
+          testID="pattern-inspector-card"
+          style={{
+            backgroundColor: c.card,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: '#F59E0B',
+            padding: 12,
+            gap: 8,
+            shadowColor: c.ink,
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.08,
+            shadowRadius: 4,
+            elevation: 2,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, backgroundColor: 'rgba(245, 158, 11, 0.18)' }}>
+                <Text style={{ fontFamily: F.b, fontSize: 11, color: '#F59E0B' }}>
+                  {activePattern.name}
+                </Text>
               </View>
-              <Text style={{ fontFamily: F.r, fontSize: 9.5, lineHeight: 13, color: c.foreground }}>
-                {candlePattern.insight} <Text style={{ fontFamily: F.b, color: '#F59E0B' }}>Expected next:</Text> {candlePattern.expectation}
+              <Text style={{ fontFamily: F.s, fontSize: 11, color: c.mutedForeground }}>
+                · {activePattern.category}
               </Text>
+              {activeCandle && (
+                <Text style={{ fontFamily: F.r, fontSize: 11, color: c.mutedForeground }}>
+                  · {activeCandle.date}
+                </Text>
+              )}
             </View>
-          )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {pinnedIdx !== null ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Unpin pattern card"
+                  onPress={() => setPinnedIdx(null)}
+                  hitSlop={8}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                    paddingHorizontal: 7,
+                    paddingVertical: 3,
+                    borderRadius: 5,
+                    backgroundColor: c.secondary,
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <Text style={{ fontFamily: F.s, fontSize: 10.5, color: c.foreground }}>📌 Pinned (✕ Unpin)</Text>
+                </Pressable>
+              ) : (
+                <Text style={{ fontFamily: F.r, fontSize: 10, color: c.mutedForeground }}>
+                  💡 Click candle to pin
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <View style={{ gap: 4 }}>
+            <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 16, color: c.foreground }}>
+              <Text style={{ fontFamily: F.b, color: c.foreground }}>What it is: </Text>
+              {activePattern.insight}
+            </Text>
+            <Text style={{ fontFamily: F.r, fontSize: 11.5, lineHeight: 16, color: c.foreground }}>
+              <Text style={{ fontFamily: F.b, color: '#F59E0B' }}>Expected next: </Text>
+              {activePattern.expectation}
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Learn more about ${activePattern.name} pattern on Investopedia`}
+              onPress={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.open(activePattern.url, '_blank', 'noopener,noreferrer');
+                } else if (Linking && Linking.openURL) {
+                  Linking.openURL(activePattern.url);
+                }
+              }}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 6,
+                backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: F.b, fontSize: 11.5, color: '#F59E0B' }}>
+                Learn more about {activePattern.name} on Investopedia ↗
+              </Text>
+            </Pressable>
+          </View>
         </View>
       )}
     </View>
