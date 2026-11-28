@@ -154,8 +154,8 @@ jobs:
             -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
             $RAW_APK ${{ steps.keystore.outputs.KEY_ALIAS }} || true
 
-          mkdir -p ../../../build-artifacts
-          cp $RAW_APK ../../../build-artifacts/levelscope-amazon-appstore.apk
+          mkdir -p "$GITHUB_WORKSPACE/build-artifacts"
+          cp "$RAW_APK" "$GITHUB_WORKSPACE/build-artifacts/levelscope-amazon-appstore.apk"
           
           AAB_DIR="build/outputs/bundle/release"
           RAW_AAB=$(find $AAB_DIR -name "*.aab" | head -n 1)
@@ -166,7 +166,7 @@ jobs:
             -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
             $RAW_AAB ${{ steps.keystore.outputs.KEY_ALIAS }} || true
             
-          cp $RAW_AAB ../../../build-artifacts/levelscope-google-play.aab
+          cp "$RAW_AAB" "$GITHUB_WORKSPACE/build-artifacts/levelscope-google-play.aab"
 
       - name: Upload Amazon Appstore APK Artifact
         uses: actions/upload-artifact@v4
