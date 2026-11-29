@@ -1,6 +1,7 @@
 # LevelScope
 
 [![Cloudflare Pages](https://img.shields.io/badge/Cloudflare%20Pages-levelscope.pages.dev-F38020?logo=cloudflare&logoColor=white)](https://levelscope.pages.dev)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-sethusrinivasan.github.io%2Flevelscope-181717?logo=github&logoColor=white)](https://sethusrinivasan.github.io/levelscope/)
 [![CI](https://github.com/sethusrinivasan/levelscope/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/ci.yml)
 [![Security](https://github.com/sethusrinivasan/levelscope/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/security.yml)
 [![Android Build](https://github.com/sethusrinivasan/levelscope/actions/workflows/android-build.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/android-build.yml)

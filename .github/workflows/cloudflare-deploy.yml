@@ -1,19 +1,27 @@
-name: Deploy to Cloudflare Pages
+name: Deploy Web Application (Cloudflare & GitHub Pages)
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 concurrency:
-  group: cloudflare-pages
-  cancel-in-progress: true
+  group: web-deployments
+  cancel-in-progress: false
 
 jobs:
-  deploy-cloudflare:
-    name: Build & Deploy to Cloudflare Pages
+  deploy-web:
+    name: Build & Deploy Web App
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: https://sethusrinivasan.github.io/levelscope/
 
     steps:
       - name: Checkout repository
@@ -49,6 +57,14 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy artifacts/levelscope/dist --project-name=levelscope
         continue-on-error: true
+
+      - name: Package GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/levelscope/dist
+
+      - name: Publish to GitHub Pages
+        uses: actions/deploy-pages@v4
 
       - name: Upload Web Dist Artifact
         uses: actions/upload-artifact@v7
