@@ -164,7 +164,7 @@ export default function WatchlistScreen() {
 
       {/* Succinct 1-line footer disclaimer */}
       <Text style={{ fontFamily: F.r, fontSize: 10, color: c.mutedForeground, textAlign: 'center', marginTop: 4 }}>
-        Market data via Yahoo Finance · Levelwise does not offer financial advice or artificial levels.
+        Market data via Yahoo Finance · LevelScope does not offer financial advice or artificial levels.
       </Text>
     </KeyboardAwareScrollViewCompat>
   );

@@ -2,7 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import {
-  PORTFOLIO_KEY, LEGACY_WATCHLIST_KEY, emptyPortfolio, restorePortfolio,
+  PORTFOLIO_KEY, LEGACY_WATCHLIST_KEY, FALLBACK_PORTFOLIO_KEY, FALLBACK_LEGACY_WATCHLIST_KEY,
+  emptyPortfolio, restorePortfolio,
   addTicker, removeTicker, moveTicker, setHolding, clearPosition, importPositions,
   type Holding, type PortfolioState,
 } from './portfolio-state';

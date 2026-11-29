@@ -13,10 +13,13 @@ export const onRequestOptions = async () => {
   });
 };
 
-export const onRequestGet = async (context: {
+interface PagesContext {
   params: { symbol: string | string[] };
   request: Request;
-}) => {
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
+
+export const onRequestGet = async (context: PagesContext) => {
   const rawSymbol = Array.isArray(context.params.symbol)
     ? context.params.symbol[0]
     : context.params.symbol;
@@ -31,16 +34,55 @@ export const onRequestGet = async (context: {
     );
   }
 
+  const normalizedSymbol = rawSymbol.trim().toUpperCase();
+
+  // Edge cache lookup: reuse public read-only ticker data across all users
+  let cacheKey: Request | null = null;
+  const cfCaches = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+
+  if (cfCaches) {
+    try {
+      const url = new URL(context.request.url);
+      url.pathname = `/api/stocks/${encodeURIComponent(normalizedSymbol)}/analysis`;
+      url.search = "";
+      cacheKey = new Request(url.toString(), { method: "GET" });
+
+      const cached = await cfCaches.match(cacheKey);
+      if (cached) {
+        const hit = new Response(cached.body, cached);
+        hit.headers.set("X-Cache-Status", "HIT");
+        Object.entries(CORS_HEADERS).forEach(([k, v]) => hit.headers.set(k, v));
+        return hit;
+      }
+    } catch {
+      // Ignore cache match errors and proceed to load
+    }
+  }
+
   try {
-    const data = await getOrFetchAnalysis(rawSymbol, false);
-    return new Response(JSON.stringify(data), {
+    const data = await getOrFetchAnalysis(normalizedSymbol, false);
+    const response = new Response(JSON.stringify(data), {
       status: 200,
       headers: {
         "Content-Type": "application/json",
-        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+        "Cache-Control": "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
+        "X-Cache-Status": "MISS",
         ...CORS_HEADERS,
       },
     });
+
+    if (cfCaches && cacheKey) {
+      try {
+        const putPromise = cfCaches.put(cacheKey, response.clone());
+        if (typeof context.waitUntil === "function") {
+          context.waitUntil(putPromise);
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    return response;
   } catch (err: unknown) {
     const status = (err as { status?: number }).status ?? 502;
     const message = err instanceof Error ? err.message : "Stock data could not be loaded.";

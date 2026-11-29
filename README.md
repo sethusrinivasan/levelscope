@@ -1,15 +1,15 @@
-# Levelwise
+# LevelScope
 
-[![Live Demo](https://img.shields.io/badge/Cloudflare-Live%20Demo-F38020?logo=cloudflare&logoColor=white)](https://tom-rolled-christine-copy.trycloudflare.com)
 [![Cloudflare Pages](https://img.shields.io/badge/Cloudflare%20Pages-levelscope.pages.dev-F38020?logo=cloudflare&logoColor=white)](https://levelscope.pages.dev)
-[![CI](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/ci.yml)
-[![Security](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelwise/actions/workflows/security.yml)
+[![CI](https://github.com/sethusrinivasan/levelscope/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/ci.yml)
+[![Security](https://github.com/sethusrinivasan/levelscope/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/security.yml)
+[![Android Build](https://github.com/sethusrinivasan/levelscope/actions/workflows/android-build.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/android-build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Expo](https://img.shields.io/badge/Expo-React%20Native-000020?logo=expo&logoColor=white)](https://expo.dev/)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10B981)](#privacy--ethics)
 
-**Levelwise** is an independent, privacy-first technical analysis and portfolio tracking application built for Android and the Web. It calculates transparent support and resistance price ladders, dynamic confluence zones, and multi-session candlestick patterns using public daily market data.
+**LevelScope** is an independent, privacy-first technical analysis and portfolio tracking application built for Android and the Web. It calculates transparent support and resistance price ladders, dynamic confluence zones, and multi-session candlestick patterns using public daily market data.
 
 Built on the principle of verifiable math and personal privacy: **zero accounts, zero ads, zero tracking, and zero remote databases**.
 
@@ -41,7 +41,7 @@ Built on the principle of verifiable math and personal privacy: **zero accounts,
 
 ## Privacy & Ethics
 
-Levelwise was built to respect users:
+LevelScope was built to respect users:
 - **No accounts or logins**: All portfolio data and watchlists are stored entirely in local device storage (`AsyncStorage` / `localStorage`).
 - **Zero telemetry & zero analytics**: No third-party tracking scripts, trackers, or cookies.
 - **Transparent methodology**: Every calculation is deterministic, open source, and documented.
@@ -50,25 +50,15 @@ Levelwise was built to respect users:
 
 ## Architecture
 
-The project is structured as a TypeScript monorepo powered by `pnpm`:
+LevelScope is a privacy-first technical analysis application available on modern web browsers and Android devices. When a user requests a stock ticker, the lightweight edge backend queries public daily market bars from Yahoo Finance. A deterministic calculation engine computes mathematical support and resistance price ladders, Fibonacci retracements, moving averages, and candlestick patterns.
 
-```
-levelwise/
-├── artifacts/
-│   ├── levelwise/          # Cross-platform Expo / React Native application
-│   │   ├── app/            # Expo Router tab screens (analyze, watchlist, portfolio, learn)
-│   │   ├── components/     # LevelChart, WatchRow, FutureEventsCard, HoldingEditor
-│   │   └── dist/           # Static production web build
-│   └── api-server/         # Local Express API backend for development & testing
-├── functions/api/          # Cloudflare Pages Edge Functions for serverless deployment
-├── lib/
-│   ├── stock-core/         # Pure TypeScript technical analysis & Yahoo Finance loaders
-│   ├── api-client-react/   # React Query hooks generated from OpenAPI spec
-│   ├── api-spec/           # OpenAPI 3.1.0 specifications
-│   └── api-zod/            # Zod validation schemas
-├── docs/                   # Methodology, publishing, and architecture documentation
-└── scripts/                # Development servers and automated test suites
-```
+All user-specific data—such as personal watchlists, portfolios, transaction lots, and cost bases—remains strictly inside the user's local device storage. The system requires no user accounts, runs no tracking telemetry, and maintains no cloud database. Public market ticker calculations are cached at the network edge so multiple users exploring the same stock immediately reuse the computed results.
+
+---
+
+## Market Data & Attribution
+
+Market data is retrieved via Yahoo Finance's public chart endpoints. Data may be delayed and is provided for research and informational purposes. LevelScope is an independent educational tool and is not affiliated with, sponsored by, or endorsed by Yahoo! Inc.
 
 ---
 
@@ -83,8 +73,8 @@ levelwise/
 
 ```bash
 # Clone the repository
-git clone https://github.com/sethusrinivasan/levelwise.git
-cd levelwise
+git clone https://github.com/sethusrinivasan/levelscope.git
+cd levelscope
 
 # Install workspace dependencies
 pnpm install
@@ -110,8 +100,8 @@ Open [http://localhost:8788](http://localhost:8788) in your browser.
 
 ## Deployment & Builds
 
-- **Cloudflare Pages**: Deploys statically with edge functions under `functions/api/`. Push to `main` triggers auto-deployment via GitHub Actions.
-- **Android**: Expo builds production Android App Bundles (`.aab`) for Google Play and standalone APKs for Amazon Appstore via `.github/workflows/android-build.yml`.
+- **Cloudflare Pages**: Deploys statically with edge functions under `functions/api/`. Push to `main` triggers auto-deployment via GitHub Actions to [levelscope.pages.dev](https://levelscope.pages.dev).
+- **Android**: Expo builds production Android App Bundles (`.aab`) for Google Play and standalone installable APKs via `.github/workflows/android-build.yml`.
 
 ---
 
@@ -127,4 +117,4 @@ Open [http://localhost:8788](http://localhost:8788) in your browser.
 
 ## License
 
-This project is open source and available under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE). Market data attribution: Yahoo Finance.

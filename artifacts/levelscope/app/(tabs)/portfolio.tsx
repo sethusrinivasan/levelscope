@@ -121,7 +121,7 @@ export default function PortfolioScreen() {
       const now = new Date();
       const date = localSnapshotDate(now);
       const csv = buildPortfolioCsv(holdings, watchlist, date);
-      const filename = `levelwise-portfolio-${date}-${now.getTime()}.csv`;
+      const filename = `levelscope-portfolio-${date}-${now.getTime()}.csv`;
       const destination = await savePortfolioFile(csv, filename);
       setExportMsg({
         ok: true,

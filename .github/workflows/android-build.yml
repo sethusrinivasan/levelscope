@@ -19,7 +19,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
 
 jobs:
   build-android:
@@ -78,7 +81,7 @@ jobs:
 
       - name: Prebuild Native Android Project
         run: |
-          cd artifacts/levelwise
+          cd artifacts/levelscope
           npx expo prebuild --platform android --no-install
 
       - name: Setup Gradle
@@ -90,7 +93,7 @@ jobs:
         id: keystore
         shell: bash
         run: |
-          cd artifacts/levelwise/android/app
+          cd artifacts/levelscope/android/app
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "Using repository signing keystore secret..."
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
@@ -118,27 +121,27 @@ jobs:
           KEY_ALIAS: ${{ steps.keystore.outputs.KEY_ALIAS }}
           KEY_PASSWORD: ${{ steps.keystore.outputs.KEY_PASSWORD }}
         run: |
-          cd artifacts/levelwise/android
+          cd artifacts/levelscope/android
           printf "\nMYAPP_UPLOAD_STORE_FILE=%s\nMYAPP_UPLOAD_KEY_ALIAS=%s\nMYAPP_UPLOAD_STORE_PASSWORD=%s\nMYAPP_UPLOAD_KEY_PASSWORD=%s\n" \
             "$KEYSTORE_FILE" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" >> gradle.properties
 
       - name: Build Amazon Appstore Universal APK
         shell: bash
         run: |
-          cd artifacts/levelwise/android
+          cd artifacts/levelscope/android
           chmod +x gradlew
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Build Google Play Store Android App Bundle (AAB)
         shell: bash
         run: |
-          cd artifacts/levelwise/android
+          cd artifacts/levelscope/android
           ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Sign APK and AAB
         shell: bash
         run: |
-          cd artifacts/levelwise/android/app
+          cd artifacts/levelscope/android/app
           APK_DIR="build/outputs/apk/release"
           RAW_APK=$(find $APK_DIR -name "*.apk" | head -n 1)
           echo "Found APK: $RAW_APK"
@@ -151,6 +154,7 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/build-artifacts"
           cp "$RAW_APK" "$GITHUB_WORKSPACE/build-artifacts/levelscope-amazon-appstore.apk"
+          cp "$RAW_APK" "$GITHUB_WORKSPACE/build-artifacts/levelscope.apk"
           
           AAB_DIR="build/outputs/bundle/release"
           RAW_AAB=$(find $AAB_DIR -name "*.aab" | head -n 1)
@@ -179,11 +183,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Create GitHub Release with Installable APK
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: LevelScope ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           files: |
+            build-artifacts/levelscope.apk
             build-artifacts/levelscope-amazon-appstore.apk
             build-artifacts/levelscope-google-play.aab
           generate_release_notes: true

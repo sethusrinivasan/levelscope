@@ -1,4 +1,4 @@
-// Levelwise palette: "annotated ledger" — warm paper, deep ink, verdigris support, madder resistance, ochre highlight.
+// LevelScope palette: "annotated ledger" — warm paper, deep ink, verdigris support, madder resistance, ochre highlight.
 const colors = {
   light: {
     text: '#1B2230',

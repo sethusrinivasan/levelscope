@@ -21,8 +21,10 @@ export interface PortfolioState {
   holdings: Record<string, Holding>;
 }
 
-export const PORTFOLIO_KEY = 'levelwise.portfolio.v1';
-export const LEGACY_WATCHLIST_KEY = 'levelwise.watchlist.v1';
+export const PORTFOLIO_KEY = 'levelscope.portfolio.v1';
+export const LEGACY_WATCHLIST_KEY = 'levelscope.watchlist.v1';
+export const FALLBACK_PORTFOLIO_KEY = 'levelwise.portfolio.v1';
+export const FALLBACK_LEGACY_WATCHLIST_KEY = 'levelwise.watchlist.v1';
 const STARTERS = ['NVDA', 'MSFT', 'AMZN', 'PLTR', 'GOOG', 'HOOD', 'ANT', 'META', 'TSLA', 'SPCX'];
 export const emptyPortfolio = (): PortfolioState => ({ version: 1, watchlist: [], holdings: {} });
 

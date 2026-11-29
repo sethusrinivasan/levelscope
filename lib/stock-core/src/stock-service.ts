@@ -278,7 +278,11 @@ export async function getOrFetchAnalysis(
 
   const cached = cache.get(valid);
   if (!forceRefresh && cached) {
-    return cached.data;
+    const ageMs = Date.now() - cached.timestamp;
+    // Reuse read-only ticker data across all users and components for 10 minutes
+    if (ageMs < 10 * 60 * 1000) {
+      return cached.data;
+    }
   }
 
   const pendingKey = forceRefresh ? `${valid}:refresh` : valid;

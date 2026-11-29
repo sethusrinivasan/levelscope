@@ -115,7 +115,7 @@ export default function AnalyzeScreen() {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text style={{ fontFamily: F.b, fontSize: 22, letterSpacing: -0.6, color: c.foreground }}>Levelwise</Text>
+            <Text style={{ fontFamily: F.b, fontSize: 22, letterSpacing: -0.6, color: c.foreground }}>LevelScope</Text>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.highlight }} />
           </View>
           <Pressable testID="save-toggle" accessibilityRole="button" accessibilityLabel={isSaved(symbol) ? `${symbol} is saved. Open watchlist` : `Add ${symbol} to watchlist`} disabled={!ready || adding}

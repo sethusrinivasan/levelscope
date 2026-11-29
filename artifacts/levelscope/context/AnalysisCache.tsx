@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getGetStockAnalysisQueryKey, type StockAnalysis } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 
-const PREFIX = 'levelwise.analysis.v1:';
+const PREFIX = 'levelscope.analysis.v1:';
+const LEGACY_PREFIX = 'levelwise.analysis.v1:';
 export const ANALYSIS_CACHE_OPTIONS = {
   staleTime: Infinity,
   gcTime: Infinity,
@@ -35,14 +36,15 @@ export function AnalysisCache({ children }: { children: React.ReactNode }) {
     };
     void (async () => {
       try {
-        const keys = (await AsyncStorage.getAllKeys()).filter(k => k.startsWith(PREFIX));
+        const allKeys = await AsyncStorage.getAllKeys();
+        const keys = allKeys.filter(k => k.startsWith(PREFIX) || k.startsWith(LEGACY_PREFIX));
         const entries = keys.length ? await AsyncStorage.multiGet(keys) : [];
         if (!active) return;
         for (const [key, raw] of entries) {
           try {
             if (!raw) continue;
             const data = JSON.parse(raw) as StockAnalysis;
-            const symbol = key.slice(PREFIX.length);
+            const symbol = key.startsWith(PREFIX) ? key.slice(PREFIX.length) : key.slice(LEGACY_PREFIX.length);
             if (data.symbol !== symbol || !Number.isFinite(Date.parse(data.fetchedAt)) ||
                 !Array.isArray(data.candles) || !Array.isArray(data.levels) || !data.indicators ||
                 typeof data.price !== 'number' || !Array.isArray(data.methodology)) {

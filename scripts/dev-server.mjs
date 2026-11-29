@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 
 // 1. Spawn wrangler pages dev on port 8788
 console.log('Starting Cloudflare Pages local emulator on port 8788...');
-const wrangler = spawn('npx', ['wrangler', 'pages', 'dev', 'artifacts/levelwise/dist', '--port', '8788', '--ip', '0.0.0.0'], {
+const wrangler = spawn('npx', ['wrangler', 'pages', 'dev', 'artifacts/levelscope/dist', '--port', '8788', '--ip', '0.0.0.0'], {
   stdio: 'inherit',
   env: process.env,
 });

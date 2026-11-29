@@ -47,12 +47,12 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy artifacts/levelwise/dist --project-name=levelscope
+          command: pages deploy artifacts/levelscope/dist --project-name=levelscope
         continue-on-error: true
 
       - name: Upload Web Dist Artifact
         uses: actions/upload-artifact@v7
         with:
           name: levelscope-web-dist
-          path: artifacts/levelwise/dist
+          path: artifacts/levelscope/dist
           retention-days: 14
