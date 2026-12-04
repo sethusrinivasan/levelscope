@@ -147,14 +147,20 @@ components:
           type: array
           items: { type: string }
         extendedHours:
-          type: object
-          properties:
-            session: { type: string, enum: [pre, post] }
-            label: { type: string }
-            price: { type: number }
-            change: { type: number }
-            changePercent: { type: number }
-            asOf: { type: string }
+          $ref: "#/components/schemas/ExtendedHoursData"
+        extendedSessions:
+          type: array
+          items: { $ref: "#/components/schemas/ExtendedHoursData" }
+    ExtendedHoursData:
+      type: object
+      required: [session, label, price, change, changePercent, asOf]
+      properties:
+        session: { type: string, enum: [pre, post, overnight] }
+        label: { type: string }
+        price: { type: number }
+        change: { type: number }
+        changePercent: { type: number }
+        asOf: { type: string }
     HealthStatus:
       type: object
       properties:

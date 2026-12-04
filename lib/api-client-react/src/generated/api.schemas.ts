@@ -52,7 +52,7 @@ export interface Indicators {
 }
 
 export interface ExtendedHoursData {
-  session: 'pre' | 'post';
+  session: 'pre' | 'post' | 'overnight';
   label: string;
   price: number;
   change: number;
@@ -85,6 +85,7 @@ export interface StockAnalysis {
   indicators: Indicators;
   methodology: string[];
   extendedHours?: ExtendedHoursData;
+  extendedSessions?: ExtendedHoursData[];
 }
 
 export interface HealthStatus {

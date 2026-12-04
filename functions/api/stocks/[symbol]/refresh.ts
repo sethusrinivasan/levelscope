@@ -1,4 +1,4 @@
-import { getOrFetchAnalysis } from "../../../../lib/stock-core";
+import { getOrFetchAnalysis, type IncrementalRefreshInput } from "../../../../lib/stock-core";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -36,8 +36,21 @@ export const onRequestPost = async (context: PagesContext) => {
 
   const normalizedSymbol = rawSymbol.trim().toUpperCase();
 
+  let incremental: IncrementalRefreshInput | undefined;
   try {
-    const data = await getOrFetchAnalysis(normalizedSymbol, true);
+    const text = await context.request.text();
+    if (text) {
+      const body = JSON.parse(text) as Partial<IncrementalRefreshInput>;
+      if (typeof body.since === "string" && Array.isArray(body.candles) && body.candles.length >= 2) {
+        incremental = { since: body.since, candles: body.candles };
+      }
+    }
+  } catch {
+    // Ignore optional body parse errors and run a full refresh
+  }
+
+  try {
+    const data = await getOrFetchAnalysis(normalizedSymbol, true, incremental);
     const response = new Response(JSON.stringify(data), {
       status: 200,
       headers: {

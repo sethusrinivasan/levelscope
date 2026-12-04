@@ -92,12 +92,28 @@ export function ErrorPanel({ title, message, onRetry }: { title: string; message
   );
 }
 
+const FOOTER_BUILD_VERSION =
+  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_APP_VERSION) || '1.0.0';
+const FOOTER_BUILD_NUMBER =
+  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_BUILD_NUMBER) || '1';
+const FOOTER_BUILD_TIMESTAMP = (() => {
+  const iso =
+    (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_BUILD_TIMESTAMP) || '';
+  if (!iso) return 'dev';
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return iso;
+  return new Date(parsed).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+})();
+
 export function Disclaimer() {
   const c = useColors();
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 14, gap: 6 }}>
       <Text style={{ fontFamily: F.r, fontSize: 12, lineHeight: 18, color: c.mutedForeground }}>
         Market data provided by Yahoo Finance. Charts use daily candles; portfolio values use the latest available market quote or a clearly labeled daily-close fallback. Data may be delayed and is not a live streaming feed. LevelScope calculates technical indicators using its own transparent methodology. Educational information only, not financial advice.
+      </Text>
+      <Text testID="footer-build-info" style={{ fontFamily: F.m, fontSize: 11, color: c.mutedForeground }}>
+        LevelScope v{FOOTER_BUILD_VERSION} · Build #{FOOTER_BUILD_NUMBER} · Built {FOOTER_BUILD_TIMESTAMP}
       </Text>
     </View>
   );

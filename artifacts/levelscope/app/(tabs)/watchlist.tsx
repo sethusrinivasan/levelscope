@@ -9,6 +9,7 @@ import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollV
 import { PortfolioImport } from '@/components/PortfolioImport';
 import { WatchRow } from '@/components/WatchRow';
 import { normalizeTicker } from '@/lib/portfolio';
+import { BUILD_INFO } from '@/lib/build-info';
 
 export default function WatchlistScreen() {
   const c = useColors();
@@ -162,9 +163,12 @@ export default function WatchlistScreen() {
         </View>
       )}
 
-      {/* Succinct 1-line footer disclaimer */}
+      {/* Succinct footer disclaimer & build info */}
       <Text style={{ fontFamily: F.r, fontSize: 10, color: c.mutedForeground, textAlign: 'center', marginTop: 4 }}>
         Market data via Yahoo Finance · LevelScope does not offer financial advice or artificial levels.
+      </Text>
+      <Text testID="watchlist-footer-build-info" style={{ fontFamily: F.m, fontSize: 10, color: c.mutedForeground, textAlign: 'center' }}>
+        LevelScope v{BUILD_INFO.version} · Build #{BUILD_INFO.buildNumber} · Built {BUILD_INFO.formattedTimestamp}
       </Text>
     </KeyboardAwareScrollViewCompat>
   );

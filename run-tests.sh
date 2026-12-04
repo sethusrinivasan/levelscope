@@ -41,21 +41,28 @@ Runs all LevelScope test suites and verification checks.
 
 Options:
   --tests-only      Run only the Node test suites (`pnpm run test`)
-  --ci              Run tests, workspace typechecks, Cloudflare Functions typecheck, and web build
+  --skip-build      Skip the web production bundle check (`pnpm run build:web`)
+  --ci              Also verify the GitHub Pages web build (`build:web:gh-pages`)
   -h, --help        Show this help message
 
 By default, runs all test suites (`pnpm run test`), workspace typechecks
-(`pnpm run typecheck`), and Cloudflare Functions typechecks (`tsc -p tsconfig.functions.json`).
+(`pnpm run typecheck`), Cloudflare Functions typechecks (`tsc -p tsconfig.functions.json`),
+and the web production build (`pnpm run build:web`) to catch Metro bundling errors.
 EOF
 }
 
 TESTS_ONLY=0
+SKIP_BUILD=0
 RUN_CI_BUILD=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --tests-only)
       TESTS_ONLY=1
+      shift
+      ;;
+    --skip-build)
+      SKIP_BUILD=1
       shift
       ;;
     --ci)
@@ -105,9 +112,14 @@ pnpm run typecheck
 echo "==> Verifying Cloudflare Functions types (tsc -p tsconfig.functions.json)..."
 pnpm exec tsc -p "$REPO_ROOT/tsconfig.functions.json"
 
-if [[ "$RUN_CI_BUILD" == "1" ]]; then
+if [[ "$SKIP_BUILD" != "1" ]]; then
   echo "==> Verifying web production build (pnpm run build:web)..."
   pnpm run build:web
+fi
+
+if [[ "$RUN_CI_BUILD" == "1" ]]; then
+  echo "==> Verifying GitHub Pages web build (build:web:gh-pages)..."
+  pnpm --filter @workspace/levelscope run build:web:gh-pages
 fi
 
 echo "==> All tests and checks passed."

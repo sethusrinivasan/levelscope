@@ -16,7 +16,7 @@
     "prebuild": "expo prebuild --clean",
     "prebuild:android": "expo prebuild --platform android",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node scripts/test-chart-events.cjs && node scripts/test-current-price.cjs && node scripts/test-launch-disclaimer.cjs && node scripts/test-portfolio-export.cjs && node scripts/test-portfolio-import.cjs"
+    "test": "node scripts/test-chart-events.cjs && node scripts/test-current-price.cjs && node scripts/test-launch-disclaimer.cjs && node scripts/test-portfolio-export.cjs && node scripts/test-portfolio-import.cjs && node scripts/test-refresh-menu-footer.cjs && node scripts/test-order-book.cjs"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

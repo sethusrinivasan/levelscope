@@ -3,12 +3,14 @@ import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Sty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { getGetStockAnalysisQueryKey, getGetStockAnalysisQueryOptions, useRefreshStockAnalysis } from '@workspace/api-client-react';
+import { useQueries } from '@tanstack/react-query';
+import { getGetStockAnalysisQueryKey, getGetStockAnalysisQueryOptions } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
+import { useRefresh } from '@/context/RefreshContext';
 import { Card, Disclaimer, Eyebrow, F, FadeIn, Pulse, fmt, tap } from '@/components/ui';
 import { DataFreshness } from '@/components/DataFreshness';
+import { DebugRefreshPanel } from '@/components/DebugRefreshPanel';
 import { HoldingEditor } from '@/components/HoldingEditor';
 import { PortfolioImport } from '@/components/PortfolioImport';
 import { signed } from '@/components/PortfolioSummary';
@@ -21,8 +23,7 @@ export default function PortfolioScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { holdings, watchlist, setSymbol, clearHolding, ready } = useApp();
-  const client = useQueryClient();
-  const refresh = useRefreshStockAnalysis();
+  const { refreshingAll, refreshAllTickers } = useRefresh();
 
   // All held symbols (from watchlist order first, then any extra holdings)
   const heldSymbols = useMemo(() => {
@@ -42,7 +43,7 @@ export default function PortfolioScreen() {
     ),
   });
 
-  const [busy, setBusy] = useState(false);
+  const busy = refreshingAll;
   const [editingSymbol, setEditingSymbol] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -96,20 +97,7 @@ export default function PortfolioScreen() {
   const refreshAll = async () => {
     if (busy || !heldSymbols.length) return;
     tap();
-    setBusy(true);
-    const queue = [...heldSymbols];
-    const worker = async () => {
-      for (let s = queue.shift(); s; s = queue.shift()) {
-        const key = getGetStockAnalysisQueryKey(s);
-        try {
-          await client.cancelQueries({ queryKey: key });
-          const fresh = await refresh.mutateAsync({ symbol: s });
-          client.setQueryData(key, fresh);
-        } catch {}
-      }
-    };
-    await Promise.all([worker(), worker(), worker()]);
-    setBusy(false);
+    await refreshAllTickers({ symbols: heldSymbols, source: 'Refresh portfolio holdings' });
   };
 
   const exportCsv = async () => {
@@ -224,6 +212,8 @@ export default function PortfolioScreen() {
             {exportMsg.text}
           </Text>
         )}
+
+        <DebugRefreshPanel />
 
         {/* Portfolio Totals Cards */}
         {!ready ? (

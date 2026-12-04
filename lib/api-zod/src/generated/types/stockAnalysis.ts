@@ -34,11 +34,19 @@ export interface StockAnalysis {
   indicators: Indicators;
   methodology: string[];
   extendedHours?: {
-    session: 'pre' | 'post';
+    session: 'pre' | 'post' | 'overnight';
     label: string;
     price: number;
     change: number;
     changePercent: number;
     asOf: string;
   };
+  extendedSessions?: Array<{
+    session: 'pre' | 'post' | 'overnight';
+    label: string;
+    price: number;
+    change: number;
+    changePercent: number;
+    asOf: string;
+  }>;
 }

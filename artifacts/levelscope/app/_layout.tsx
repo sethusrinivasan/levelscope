@@ -6,6 +6,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
+import { RefreshProvider } from '@/context/RefreshContext';
+import { OrderBookProvider } from '@/context/OrderBookContext';
 import { AnalysisCache, ANALYSIS_CACHE_OPTIONS } from '@/context/AnalysisCache';
 import { LaunchDisclaimer } from '@/components/LaunchDisclaimer';
 import { setBaseUrl } from '@workspace/api-client-react';
@@ -52,6 +54,7 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerBackTitle: 'Back' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="about-data" options={{ title: 'About This Data' }} />
     </Stack>
   );
 }
@@ -80,11 +83,15 @@ export default function RootLayout() {
           <LaunchDisclaimer>
           <AnalysisCache>
           <AppProvider>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-              <KeyboardProvider>
-                <RootLayoutNav />
-              </KeyboardProvider>
-            </GestureHandlerRootView>
+            <RefreshProvider>
+              <OrderBookProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  <KeyboardProvider>
+                    <RootLayoutNav />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </OrderBookProvider>
+            </RefreshProvider>
           </AppProvider>
           </AnalysisCache>
           </LaunchDisclaimer>

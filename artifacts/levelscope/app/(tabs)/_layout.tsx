@@ -23,6 +23,10 @@ function NativeTabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'briefcase', selected: 'briefcase.fill' }} />
         <NativeTabs.Trigger.Label>Portfolio</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="order-book">
+        <NativeTabs.Trigger.Icon sf={{ default: 'list.bullet.rectangle', selected: 'list.bullet.rectangle.fill' }} />
+        <NativeTabs.Trigger.Label>Order Book</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="learn">
         <NativeTabs.Trigger.Icon sf={{ default: 'function', selected: 'function' }} />
         <NativeTabs.Trigger.Label>Learn</NativeTabs.Trigger.Label>
@@ -35,6 +39,7 @@ const TABS: { name: string; title: string; sf: string; feather: keyof typeof Fea
   { name: 'index', title: 'Analyze', sf: 'chart.xyaxis.line', feather: 'activity' },
   { name: 'watchlist', title: 'Watchlist', sf: 'bookmark', feather: 'bookmark' },
   { name: 'portfolio', title: 'Portfolio', sf: 'briefcase', feather: 'briefcase' },
+  { name: 'order-book', title: 'Order Book', sf: 'list.bullet.rectangle', feather: 'file-text' },
   { name: 'learn', title: 'Learn', sf: 'function', feather: 'book-open' },
 ];
 

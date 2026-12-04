@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useGetStockAnalysis, useRefreshStockAnalysis, getGetStockAnalysisQueryKey } from '@workspace/api-client-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useGetStockAnalysis, getGetStockAnalysisQueryKey } from '@workspace/api-client-react';
 import type { PriceLevel, StockAnalysis } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
+import { useRefresh } from '@/context/RefreshContext';
 import { Card, Disclaimer, ErrorPanel, Eyebrow, F, FadeIn, Pulse, Segmented, fmt, tap } from '@/components/ui';
 import { ChartLegend, LevelChart, RANGES, Range } from '@/components/LevelChart';
-import { DataFreshness } from '@/components/DataFreshness';
+import { DebugRefreshPanel } from '@/components/DebugRefreshPanel';
+import { HeaderMenuBar } from '@/components/HeaderMenuBar';
 import { PortfolioSummary } from '@/components/PortfolioSummary';
 import { FutureEventsCard } from '@/components/FutureEventsCard';
 import { PriceLadder } from '@/components/PriceLadder';
@@ -34,6 +35,7 @@ export default function AnalyzeScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { symbol, setSymbol, watchlist, isSaved, add, ready } = useApp();
+  const { showPosition, refreshingAll, refreshError, refreshAllTickers } = useRefresh();
   const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const addTicker = async (raw: string) => {
@@ -55,23 +57,11 @@ export default function AnalyzeScreen() {
   useEffect(() => { setDraft(symbol); setSelected(null); }, [symbol]);
 
   const q = useGetStockAnalysis(symbol, { query: { queryKey: getGetStockAnalysisQueryKey(symbol), enabled: !!symbol } });
-  const queryClient = useQueryClient();
-  const refresh = useRefreshStockAnalysis();
-  const [refreshError, setRefreshError] = useState<string | null>(null);
   const reload = async () => {
-    if (refresh.isPending) return;
-    const requestedSymbol = symbol;
-    setRefreshError(null);
+    if (refreshingAll) return;
     tap();
-    try {
-      // Stop an older GET from overwriting this newly fetched analysis.
-      await queryClient.cancelQueries({ queryKey: getGetStockAnalysisQueryKey(requestedSymbol) });
-      const fresh = await refresh.mutateAsync({ symbol: requestedSymbol });
-      queryClient.setQueryData(getGetStockAnalysisQueryKey(requestedSymbol), fresh);
-      setSelected(null);
-    } catch (error) {
-      setRefreshError(`${loadErrorMessage(error)} Any displayed analysis is unchanged.`);
-    }
+    await refreshAllTickers({ source: 'Refresh price & recalculate all' });
+    setSelected(null);
   };
   const data = useMemo(() => q.data ? currentAnalysis(q.data) : undefined, [q.data]);
 
@@ -111,32 +101,21 @@ export default function AnalyzeScreen() {
       <ScrollView
         contentContainerStyle={{ paddingTop: topPad, paddingBottom: bottomPad, paddingLeft: 18 + insets.left, paddingRight: 18 + insets.right, gap: 18 }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refresh.isPending} onRefresh={() => { void reload(); }} tintColor={c.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshingAll} onRefresh={() => { void reload(); }} tintColor={c.primary} />}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text style={{ fontFamily: F.b, fontSize: 22, letterSpacing: -0.6, color: c.foreground }}>LevelScope</Text>
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.highlight }} />
-          </View>
-          <Pressable testID="save-toggle" accessibilityRole="button" accessibilityLabel={isSaved(symbol) ? `${symbol} is saved. Open watchlist` : `Add ${symbol} to watchlist`} disabled={!ready || adding}
-            onPress={() => { if (isSaved(symbol)) { tap(); router.navigate('/watchlist'); } else void addTicker(symbol); }} hitSlop={10} style={({ pressed }) => [styles.saveBtn, { borderColor: c.border, backgroundColor: isSaved(symbol) ? c.primary : c.card, opacity: pressed ? 0.75 : 1 }]}>
-            <Feather name="bookmark" size={14} color={isSaved(symbol) ? c.primaryForeground : c.foreground} />
-            <Text style={{ fontFamily: F.s, fontSize: 13, color: isSaved(symbol) ? c.primaryForeground : c.foreground }}>{isSaved(symbol) ? 'Saved' : 'Add to watchlist'}</Text>
-          </Pressable>
-        </View>
+        <HeaderMenuBar
+          onAfterRefresh={() => setSelected(null)}
+          rightExtra={
+            <Pressable testID="save-toggle" accessibilityRole="button" accessibilityLabel={isSaved(symbol) ? `${symbol} is saved. Open watchlist` : `Add ${symbol} to watchlist`} disabled={!ready || adding}
+              onPress={() => { if (isSaved(symbol)) { tap(); router.navigate('/watchlist'); } else void addTicker(symbol); }} hitSlop={10} style={({ pressed }) => [styles.saveBtn, { borderColor: c.border, backgroundColor: isSaved(symbol) ? c.primary : c.card, opacity: pressed ? 0.75 : 1 }]}>
+              <Feather name="bookmark" size={13} color={isSaved(symbol) ? c.primaryForeground : c.foreground} />
+              <Text style={{ fontFamily: F.s, fontSize: 12.5, color: isSaved(symbol) ? c.primaryForeground : c.foreground }}>{isSaved(symbol) ? 'Saved' : 'Save'}</Text>
+            </Pressable>
+          }
+        />
 
-        <View style={{ gap: 7 }}>
-          <Pressable testID="refresh-analysis" accessibilityRole="button" accessibilityLabel="Refresh latest quote, daily data and recalculate analysis"
-            disabled={refresh.isPending || q.isLoading} onPress={() => { void reload(); }}
-            style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, backgroundColor: c.primary, opacity: pressed || refresh.isPending || q.isLoading ? 0.65 : 1 })}>
-            {refresh.isPending ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <Feather name="refresh-cw" size={16} color={c.primaryForeground} />}
-            <Text style={{ fontFamily: F.s, fontSize: 13, color: c.primaryForeground }}>{refresh.isPending ? 'Updating quote & recalculating…' : 'Refresh price & recalculate'}</Text>
-          </Pressable>
-          {refreshError && <Text accessibilityRole="alert" style={{ fontFamily: F.r, fontSize: 12, color: c.resistance }}>{refreshError}</Text>}
-          {data && <>
-            <DataFreshness fetchedAt={data.fetchedAt} />
-          </>}
-        </View>
+        {refreshError && <Text accessibilityRole="alert" style={{ fontFamily: F.r, fontSize: 12, color: c.resistance }}>{refreshError}</Text>}
+        <DebugRefreshPanel />
 
         <View style={[styles.search, { backgroundColor: c.card, borderColor: c.input }]}>
           <Feather name="search" size={16} color={c.mutedForeground} />
@@ -170,7 +149,7 @@ export default function AnalyzeScreen() {
           </View>
         ) : null}
 
-        <PortfolioSummary />
+        {showPosition && <PortfolioSummary />}
 
         <PortfolioNavigator symbol={symbol} watchlist={watchlist} onSelect={setSymbol} />
 
@@ -358,17 +337,28 @@ function FullScreenModal({
                 </>
               )}
             </View>
-            {data?.extendedHours && (
-              <View testID="fullscreen-extended-hours" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
-                <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, backgroundColor: c.secondary, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-                  <Text style={{ fontFamily: F.s, fontSize: 10, color: c.mutedForeground }}>{data.extendedHours.label}</Text>
+            {(() => {
+              const sessions = data?.extendedSessions?.length
+                ? data.extendedSessions
+                : data?.extendedHours
+                  ? [data.extendedHours]
+                  : [];
+              return sessions.map((sess) => (
+                <View
+                  key={sess.session}
+                  testID={`fullscreen-extended-${sess.session}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}
+                >
+                  <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, backgroundColor: c.secondary, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+                    <Text style={{ fontFamily: F.s, fontSize: 10, color: c.mutedForeground }}>{sess.label}</Text>
+                  </View>
+                  <Text style={{ fontFamily: F.b, fontSize: 12.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(sess.price)}</Text>
+                  <Text style={{ fontFamily: F.s, fontSize: 11.5, color: sess.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+                    {sess.change >= 0 ? '+' : ''}{fmt(sess.change)} ({sess.change >= 0 ? '+' : ''}{fmt(sess.changePercent)}%)
+                  </Text>
                 </View>
-                <Text style={{ fontFamily: F.b, fontSize: 12.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>{fmt(data.extendedHours.price)}</Text>
-                <Text style={{ fontFamily: F.s, fontSize: 11.5, color: data.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
-                  {data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.change)} ({data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.changePercent)}%)
-                </Text>
-              </View>
-            )}
+              ));
+            })()}
           </View>
 
           <Pressable
@@ -620,24 +610,35 @@ function Analysis({
             {up ? '+' : ''}{fmt(data.change)} ({up ? '+' : ''}{fmt(data.changePercent)}%)
           </Text>
         </View>
-        {data.extendedHours && (
-          <View testID="extended-hours-badge" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
-            <View style={{ paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4, backgroundColor: c.secondary, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-              <Text style={{ fontFamily: F.s, fontSize: 10.5, color: c.mutedForeground }}>
-                {data.extendedHours.label}
+        {(() => {
+          const sessions = data.extendedSessions?.length
+            ? data.extendedSessions
+            : data.extendedHours
+              ? [data.extendedHours]
+              : [];
+          return sessions.map((sess) => (
+            <View
+              key={sess.session}
+              testID={`extended-hours-badge-${sess.session}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}
+            >
+              <View style={{ paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4, backgroundColor: c.secondary, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+                <Text style={{ fontFamily: F.s, fontSize: 10.5, color: c.mutedForeground }}>
+                  {sess.label}
+                </Text>
+              </View>
+              <Text style={{ fontFamily: F.b, fontSize: 13.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>
+                {fmt(sess.price)}
+              </Text>
+              <Text style={{ fontFamily: F.s, fontSize: 12, color: sess.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+                {sess.change >= 0 ? '+' : ''}{fmt(sess.change)} ({sess.change >= 0 ? '+' : ''}{fmt(sess.changePercent)}%)
+              </Text>
+              <Text style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
+                · {fmtTime(sess.asOf)}
               </Text>
             </View>
-            <Text style={{ fontFamily: F.b, fontSize: 13.5, color: c.foreground, fontVariant: ['tabular-nums'] }}>
-              {fmt(data.extendedHours.price)}
-            </Text>
-            <Text style={{ fontFamily: F.s, fontSize: 12, color: data.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
-              {data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.change)} ({data.extendedHours.change >= 0 ? '+' : ''}{fmt(data.extendedHours.changePercent)}%)
-            </Text>
-            <Text style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
-              · {fmtTime(data.extendedHours.asOf)}
-            </Text>
-          </View>
-        )}
+          ));
+        })()}
         <Text testID="quote-timestamp" style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginTop: 4 }}>
           {data.symbol} · prev close {fmt(data.previousClose)} · {quote?.basis === 'market' ? `as of ${fmtTime(quote.asOf)}` : `as of ${data.asOf}`} · Yahoo Finance
         </Text>
@@ -746,14 +747,6 @@ function Analysis({
         <Text style={[styles.h2(c.foreground), { marginBottom: 10 }]}>Daily indicators</Text>
         <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground, marginBottom: 10 }}>Completed sessions through {data.asOf}; excludes intraday movements.</Text>
         <Indicators data={data} />
-      </FadeIn>
-
-      <FadeIn delay={300}>
-        <Card style={{ gap: 6, backgroundColor: c.secondary }}>
-          <Eyebrow>About this data</Eyebrow>
-          <Text style={{ fontFamily: F.r, fontSize: 13, lineHeight: 19, color: c.secondaryForeground }}>{data.dataNote}</Text>
-          <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground }}>Fetched {new Date(data.fetchedAt).toLocaleString()}</Text>
-        </Card>
       </FadeIn>
     </View>
   );

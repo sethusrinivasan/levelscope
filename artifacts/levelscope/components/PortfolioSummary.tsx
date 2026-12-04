@@ -2,10 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { getGetStockAnalysisQueryKey, getGetStockAnalysisQueryOptions, useRefreshStockAnalysis } from '@workspace/api-client-react';
+import { useQueries } from '@tanstack/react-query';
+import { getGetStockAnalysisQueryKey, getGetStockAnalysisQueryOptions } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
+import { useRefresh } from '@/context/RefreshContext';
 import { Card, Eyebrow, F, fmt, tap } from '@/components/ui';
 import { DataFreshness } from '@/components/DataFreshness';
 import { fmtTime, groupTotals, positionPL, signTone } from '@/lib/portfolio';
@@ -18,14 +19,11 @@ export function signed(n: number | null | undefined, d = 2) {
 export function PortfolioSummary() {
   const c = useColors();
   const { holdings, ready } = useApp();
+  const { refreshingAll, refreshProgress, refreshAllTickers } = useRefresh();
   const held = useMemo(() => Object.keys(holdings).filter((s) => holdings[s]?.shares > 0).sort(), [holdings]);
   const queries = useQueries({
     queries: held.map((s) => getGetStockAnalysisQueryOptions(s, { query: { queryKey: getGetStockAnalysisQueryKey(s) } })),
   });
-  const client = useQueryClient();
-  const refresh = useRefreshStockAnalysis();
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState<string[]>([]);
   const [doneAt, setDoneAt] = useState<string | null>(null);
 
@@ -38,25 +36,18 @@ export function PortfolioSummary() {
   }, null);
 
   const refreshAll = async () => {
-    if (busy || !held.length) return;
-    tap(); setBusy(true); setFailed([]); setDoneAt(null); setProgress(0);
-    const queue = [...held];
-    const bad: string[] = [];
-    let done = 0;
-    const worker = async () => {
-      for (let s = queue.shift(); s; s = queue.shift()) {
-        const key = getGetStockAnalysisQueryKey(s);
-        try {
-          await client.cancelQueries({ queryKey: key });
-          const fresh = await refresh.mutateAsync({ symbol: s });
-          client.setQueryData(key, fresh);
-        } catch { bad.push(s); }
-        done += 1; setProgress(done);
-      }
-    };
-    await Promise.all([worker(), worker(), worker()]);
-    setFailed(bad.sort()); setDoneAt(new Date().toISOString()); setBusy(false);
+    if (refreshingAll || !held.length) return;
+    tap();
+    setFailed([]);
+    setDoneAt(null);
+    const report = await refreshAllTickers({ symbols: held, source: 'Refresh portfolio' });
+    if (report) {
+      setFailed(report.entries.filter((e) => e.status === 'error').map((e) => e.symbol).sort());
+      setDoneAt(report.finishedAt);
+    }
   };
+  const busy = refreshingAll;
+  const progress = refreshProgress?.done ?? 0;
 
   if (!ready) return null;
   if (!held.length) return (
