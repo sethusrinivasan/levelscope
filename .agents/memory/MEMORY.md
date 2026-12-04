@@ -1,4 +1,0 @@
-- [Analysis transparency](analysis-transparency.md) — latest quoted prices versus completed-candle indicators, level weights, and explicit-refresh caching.
-- [Portfolio import assumptions](portfolio-import-rules.md) — avoid double-counting repeated purchase files and never assume a global currency.
-- [Verification pitfalls](verification-pitfalls.md) — mock interop, Metro generation errors, and GitHub source-control access versus runtime connectors.
-- [Launch risk notice](launch-risk-notice.md) — require agreement to Yahoo data access, own-risk use and qualified liability terms; refusing quits or blocks access.

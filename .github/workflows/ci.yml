@@ -42,5 +42,8 @@ jobs:
       - name: Verify Cloudflare Functions Types
         run: npx tsc -p tsconfig.functions.json
 
-      - name: Verify Web Build
+      - name: Verify Web Build (Cloudflare Pages)
         run: pnpm run build:web
+
+      - name: Verify Web Build (GitHub Pages)
+        run: pnpm --filter @workspace/levelscope run build:web:gh-pages

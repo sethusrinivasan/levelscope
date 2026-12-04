@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { customFetch } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { Card, Eyebrow, F, tap } from '@/components/ui';
 
@@ -33,15 +34,16 @@ export function FutureEventsCard({ symbol }: { symbol: string }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(`/api/stocks/${encodeURIComponent(symbol)}/events`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: EventsData | null) => {
+    setData(null);
+    customFetch<EventsData>(`/api/stocks/${encodeURIComponent(symbol)}/events`)
+      .then((json) => {
         if (!active) return;
         setData(json);
         setLoading(false);
       })
       .catch(() => {
         if (!active) return;
+        setData(null);
         setLoading(false);
       });
     return () => {

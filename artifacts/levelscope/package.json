@@ -11,13 +11,12 @@
     "web": "expo start --web",
     "build": "expo export -p web --output-dir dist",
     "build:web": "expo export -p web --output-dir dist",
+    "build:web:gh-pages": "EXPO_BASE_URL=/levelscope EXPO_PUBLIC_API_URL=https://levelscope.pages.dev expo export -p web --output-dir dist-gh-pages",
     "build:android": "expo run:android --variant release",
     "prebuild": "expo prebuild --clean",
     "prebuild:android": "expo prebuild --platform android",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node scripts/test-chart-events.cjs && node scripts/test-current-price.cjs && node scripts/test-launch-disclaimer.cjs && node scripts/test-portfolio-export.cjs && node scripts/test-portfolio-import.cjs",
-    "build:replit-legacy": "node scripts/build.js",
-    "serve:replit-legacy": "node server/serve.js"
+    "test": "node scripts/test-chart-events.cjs && node scripts/test-current-price.cjs && node scripts/test-launch-disclaimer.cjs && node scripts/test-portfolio-export.cjs && node scripts/test-portfolio-import.cjs"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

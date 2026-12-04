@@ -47,7 +47,7 @@ jobs:
       - name: Run Typechecks
         run: pnpm run typecheck
 
-      - name: Build Web Application
+      - name: Build Web Application (Cloudflare Pages)
         run: pnpm run build:web
 
       - name: Deploy to Cloudflare Pages
@@ -58,10 +58,18 @@ jobs:
           command: pages deploy artifacts/levelscope/dist --project-name=levelscope
         continue-on-error: true
 
+      - name: Build Web Application (GitHub Pages)
+        run: |
+          pnpm --filter @workspace/levelscope run build:web:gh-pages
+          touch artifacts/levelscope/dist-gh-pages/.nojekyll
+          if [ -f artifacts/levelscope/dist-gh-pages/+not-found.html ]; then
+            cp artifacts/levelscope/dist-gh-pages/+not-found.html artifacts/levelscope/dist-gh-pages/404.html
+          fi
+
       - name: Package GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
-          path: artifacts/levelscope/dist
+          path: artifacts/levelscope/dist-gh-pages
 
       - name: Publish to GitHub Pages
         uses: actions/deploy-pages@v4

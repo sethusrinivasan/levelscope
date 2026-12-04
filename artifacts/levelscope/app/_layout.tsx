@@ -24,9 +24,14 @@ const apiOrigin =
   process.env.EXPO_PUBLIC_API_URL ||
   (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : '');
 
+const isGitHubPages =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  window.location?.hostname?.endsWith('.github.io');
+
 if (apiOrigin) {
   setBaseUrl(apiOrigin);
-} else if (Platform.OS !== 'web') {
+} else if (Platform.OS !== 'web' || isGitHubPages) {
   setBaseUrl('https://levelscope.pages.dev');
 }
 
