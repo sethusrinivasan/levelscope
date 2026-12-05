@@ -67,7 +67,7 @@ jobs:
           fi
 
       - name: Package GitHub Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: artifacts/levelscope/dist-gh-pages
 
