@@ -109,6 +109,7 @@ Open [http://localhost:8788](http://localhost:8788) in your browser.
 ## Documentation
 
 - [Technical Methodology & Math](docs/METHODOLOGY.md)
+- [Local VS Code Debugging Guide](docs/VSCODE_DEBUGGING.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Android Publishing Guide](docs/ANDROID_PUBLISHING_GUIDE.md)
 - [Cloudflare Pages Deployment](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md)

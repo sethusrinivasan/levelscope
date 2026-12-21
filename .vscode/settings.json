@@ -1,0 +1,23 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "debug.inlineValues": "on",
+  "debug.openDebug": "openOnDebugBreak",
+  "files.eol": "\n",
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.wrangler/**": true,
+    "**/node_modules/**": true,
+    "**/dist/**": true,
+    "**/dist-gh-pages/**": true,
+    "**/.expo/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/dist-gh-pages": true,
+    "**/.wrangler": true,
+    "**/.expo": true,
+    "**/*.tsbuildinfo": true
+  }
+}

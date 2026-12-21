@@ -1,0 +1,97 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Local API Server (Node + tsx)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}/scripts/src/local-server.ts",
+      "runtimeArgs": [
+        "--import",
+        "./scripts/node_modules/tsx/dist/loader.mjs"
+      ],
+      "args": [
+        "--port",
+        "8788",
+        "--host",
+        "127.0.0.1"
+      ],
+      "sourceMaps": true,
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "skipFiles": [
+        "<node_internals>/**",
+        "**/node_modules/**"
+      ],
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Debug Web App (Expo + Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "Start Expo Web Dev Server (with local API)",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}/artifacts/levelscope",
+      "sourceMaps": true,
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "http://localhost:8081/**",
+        "!**/node_modules/**"
+      ],
+      "skipFiles": [
+        "<node_internals>/**",
+        "**/node_modules/**"
+      ]
+    },
+    {
+      "name": "Debug Built Web App (localhost:8788)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:8788",
+      "webRoot": "${workspaceFolder}/artifacts/levelscope",
+      "sourceMaps": true,
+      "skipFiles": [
+        "<node_internals>/**",
+        "**/node_modules/**"
+      ]
+    },
+    {
+      "name": "Debug Current Test File",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/artifacts/levelscope",
+      "program": "${file}",
+      "skipFiles": [
+        "<node_internals>/**",
+        "**/node_modules/**"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug Order Book Tests",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/artifacts/levelscope",
+      "program": "${workspaceFolder}/artifacts/levelscope/scripts/test-order-book.cjs",
+      "skipFiles": [
+        "<node_internals>/**",
+        "**/node_modules/**"
+      ],
+      "console": "integratedTerminal"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Debug Full Stack (API + Web)",
+      "configurations": [
+        "Debug Local API Server (Node + tsx)",
+        "Debug Web App (Expo + Chrome)"
+      ],
+      "stopAll": true
+    }
+  ]
+}

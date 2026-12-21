@@ -1,0 +1,78 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Expo Web Dev Server (with local API)",
+      "type": "shell",
+      "command": "pnpm --filter @workspace/levelscope exec expo start --localhost",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "EXPO_PUBLIC_API_URL": "http://127.0.0.1:8788"
+        }
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "expo-metro",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting Metro Bundler",
+          "endsPattern": "Waiting on http://localhost:8081"
+        }
+      }
+    },
+    {
+      "label": "Run All Tests",
+      "type": "shell",
+      "command": "./run-tests.sh --tests-only",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Full Checks (tests + typecheck + build)",
+      "type": "shell",
+      "command": "./run-tests.sh",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Typecheck Workspace & Functions",
+      "type": "shell",
+      "command": "pnpm run typecheck && pnpm exec tsc -p tsconfig.functions.json",
+      "group": "build",
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Build Web Bundle",
+      "type": "shell",
+      "command": "pnpm run build:web",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Local Server (start-local.sh)",
+      "type": "shell",
+      "command": "./start-local.sh",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
