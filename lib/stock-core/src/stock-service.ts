@@ -214,7 +214,7 @@ async function fetchExtendedHours(
       });
     }
 
-    if (latestPreBar && (!latestPostBar || latestPreBar.t > latestPostBar.t)) {
+    if (!isInRegularSession && latestPreBar && (!latestPostBar || latestPreBar.t > latestPostBar.t)) {
       const base =
         previousClose ??
         (typeof meta.chartPreviousClose === "number" && meta.chartPreviousClose > 0
@@ -401,7 +401,12 @@ export async function loadIncrementalStockAnalysis(
   since: string,
   cachedCandles: Candle[],
 ): Promise<StockAnalysisResponse> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || cachedCandles.length < 2 || !cachedCandles.every(isValidCandle)) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(since) ||
+    cachedCandles.length < 2 ||
+    cachedCandles.length > 2000 ||
+    !cachedCandles.every(isValidCandle)
+  ) {
     return loadStockAnalysis(symbol, "2y");
   }
 
@@ -549,11 +554,14 @@ export async function getOrFetchAnalysis(
       pending.set(pendingKey, work);
     }
     const data = await work;
-    if (cache.size >= 200) {
-      const oldestKey = cache.keys().next().value;
-      if (oldestKey) cache.delete(oldestKey);
+    // Never store client-supplied incremental merges in the shared isolate cache.
+    if (!hasIncremental || data.refreshMeta?.mode === "full") {
+      if (cache.size >= 200) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey) cache.delete(oldestKey);
+      }
+      cache.set(valid, { data, timestamp: Date.now() });
     }
-    cache.set(valid, { data, timestamp: Date.now() });
     return data;
   } finally {
     pending.delete(pendingKey);

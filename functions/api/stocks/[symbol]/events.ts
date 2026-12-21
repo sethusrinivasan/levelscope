@@ -97,7 +97,19 @@ export const onRequestGet = async (context: {
   }
 
   const symbol = rawSymbol.trim().toUpperCase();
-  const known = KNOWN_EVENTS[symbol];
+  const known = Object.prototype.hasOwnProperty.call(KNOWN_EVENTS, symbol)
+    ? KNOWN_EVENTS[symbol]
+    : undefined;
+
+  const isSafeHttpUrl = (value: unknown): value is string => {
+    if (typeof value !== "string") return false;
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  };
 
   // Fetch recent news and big events from Yahoo Finance Search API
   let newsItems: Array<{ title: string; publisher: string; link: string; date: string }> = [];
@@ -116,14 +128,17 @@ export const onRequestGet = async (context: {
     if (res.ok) {
       const json = (await res.json()) as { news?: Array<{ title: string; publisher: string; link: string; providerPublishTime: number }> };
       if (Array.isArray(json?.news)) {
-        newsItems = json.news.slice(0, 3).map((n) => ({
-          title: n.title,
-          publisher: n.publisher || "Financial News",
-          link: n.link,
-          date: n.providerPublishTime
-            ? new Date(n.providerPublishTime * 1000).toISOString().slice(0, 10)
-            : new Date().toISOString().slice(0, 10),
-        }));
+        newsItems = json.news
+          .filter((n) => isSafeHttpUrl(n.link))
+          .slice(0, 3)
+          .map((n) => ({
+            title: n.title,
+            publisher: n.publisher || "Financial News",
+            link: n.link,
+            date: n.providerPublishTime
+              ? new Date(n.providerPublishTime * 1000).toISOString().slice(0, 10)
+              : new Date().toISOString().slice(0, 10),
+          }));
       }
     }
   } catch {}

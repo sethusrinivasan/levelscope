@@ -19,7 +19,7 @@ function load(file, dependencies = {}) {
 }
 const portfolio = load('lib/portfolio.ts');
 const { currentAnalysis } = load('lib/current-analysis.ts', { './portfolio': portfolio });
-const { marketQuote } = load('../api-server/src/lib/market-quote.ts');
+const { marketQuote } = load('../../lib/stock-core/src/market-quote.ts');
 const { displayMethodology } = load('lib/analysis-wording.ts');
 const epoch = date => Date.parse(date) / 1000;
 const bars = [

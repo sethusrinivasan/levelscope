@@ -36,13 +36,24 @@ export const onRequestPost = async (context: PagesContext) => {
 
   const normalizedSymbol = rawSymbol.trim().toUpperCase();
 
+  const MAX_REFRESH_BODY_BYTES = 512 * 1024;
+  const MAX_INCREMENTAL_CANDLES = 2000;
+
   let incremental: IncrementalRefreshInput | undefined;
   try {
-    const text = await context.request.text();
-    if (text) {
-      const body = JSON.parse(text) as Partial<IncrementalRefreshInput>;
-      if (typeof body.since === "string" && Array.isArray(body.candles) && body.candles.length >= 2) {
-        incremental = { since: body.since, candles: body.candles };
+    const contentLength = Number(context.request.headers.get("content-length") ?? "0");
+    if (!Number.isFinite(contentLength) || contentLength <= MAX_REFRESH_BODY_BYTES) {
+      const text = await context.request.text();
+      if (text && text.length <= MAX_REFRESH_BODY_BYTES) {
+        const body = JSON.parse(text) as Partial<IncrementalRefreshInput>;
+        if (
+          typeof body.since === "string" &&
+          Array.isArray(body.candles) &&
+          body.candles.length >= 2 &&
+          body.candles.length <= MAX_INCREMENTAL_CANDLES
+        ) {
+          incremental = { since: body.since, candles: body.candles };
+        }
       }
     }
   } catch {
@@ -51,18 +62,22 @@ export const onRequestPost = async (context: PagesContext) => {
 
   try {
     const data = await getOrFetchAnalysis(normalizedSymbol, true, incremental);
+    const isClientIncremental = Boolean(incremental && data.refreshMeta?.mode === "incremental");
     const response = new Response(JSON.stringify(data), {
       status: 200,
       headers: {
         "Content-Type": "application/json",
-        "Cache-Control": "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
+        // Never store client-supplied incremental merges in the shared edge cache.
+        "Cache-Control": isClientIncremental
+          ? "private, no-store"
+          : "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
         "X-Cache-Status": "REFRESH",
         ...CORS_HEADERS,
       },
     });
 
     const cfCaches = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
-    if (cfCaches) {
+    if (cfCaches && !isClientIncremental) {
       try {
         const url = new URL(context.request.url);
         url.pathname = `/api/stocks/${encodeURIComponent(normalizedSymbol)}/analysis`;

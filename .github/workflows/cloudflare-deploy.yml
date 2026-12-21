@@ -120,7 +120,7 @@ jobs:
       - name: Verify Cloudflare Pages live deployment
         run: |
           curl -sf https://levelscope.pages.dev/api/healthz | grep -q '"status":"ok"'
-          curl -sfI https://levelscope.pages.dev/order-book.html | grep -q "200"
+          curl -sfI https://levelscope.pages.dev/order-book | grep -q "200"
 
   deploy-github-pages:
     name: Deploy to GitHub Pages
