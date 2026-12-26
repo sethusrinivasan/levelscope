@@ -1,13 +1,13 @@
 # Security Policy
 
-Levelwise prioritizes user privacy, data integrity, and reproducible calculations.
+LevelScope prioritizes user privacy, data integrity, and reproducible calculations.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Levelwise, please report it privately:
+If you discover a security vulnerability in LevelScope, please report it privately:
 
-1. **GitHub Security Advisory**: Open a private advisory under the **Security** tab of the [repository](https://github.com/sethusrinivasan/levelwise/security/advisories).
-2. **Email**: Contact `sethusrinivasan@gmail.com` with the subject `[SECURITY] Levelwise Vulnerability Report`.
+1. **GitHub Security Advisory**: Open a private advisory under the **Security** tab of the [repository](https://github.com/sethusrinivasan/levelscope/security/advisories).
+2. **Email**: Contact `sethusrinivasan@gmail.com` with the subject `[SECURITY] LevelScope Vulnerability Report`.
 
 Please include:
 - Description of the vulnerability and its potential impact.

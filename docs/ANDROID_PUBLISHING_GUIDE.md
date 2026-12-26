@@ -8,7 +8,7 @@ LevelScope is configured and optimized to build production-grade, installable ar
 
 | Property | Value | Notes |
 |---|---|---|
-| **Application ID / Package** | `com.levelscope.app` | Defined in `artifacts/levelwise/app.json` |
+| **Application ID / Package** | `com.levelscope.app` | Defined in `artifacts/levelscope/app.json` |
 | **Version Name** | `1.0.0` | Semantic version string |
 | **Version Code** | `1` | Increment with each store upload |
 | **Target SDK** | API 35 (Android 15) | Compliant with Google Play mandates |
@@ -46,7 +46,7 @@ Google Play mandates **Android App Bundle (.aab)** format for all new app releas
      - Account creation: Not required.
    - **Target Audience**: 18+ (finance).
 3. **Store Listing Assets**:
-   - **App Icon**: 512 × 512 PNG, 32-bit color (available at `artifacts/levelwise/assets/images/icon.png`).
+   - **App Icon**: 512 × 512 PNG, 32-bit color (available at `artifacts/levelscope/assets/images/icon.png`).
    - **Feature Graphic**: 1024 × 500 PNG.
    - **Phone Screenshots**: Minimum 2 screenshots.
 4. **Release Track**:

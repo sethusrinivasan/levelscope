@@ -2,3 +2,9 @@ name = "levelscope"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "artifacts/levelscope/dist"
+
+# Optional D1 binding for opt-in Google-authenticated profile sync (see docs/OPTIONAL_GOOGLE_AUTH_SETUP.md):
+# [[d1_databases]]
+# binding = "USER_PROFILES_DB"
+# database_name = "levelscope-profiles"
+# database_id = "<YOUR_D1_DATABASE_ID>"

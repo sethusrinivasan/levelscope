@@ -39,9 +39,10 @@ In **Amplify Console → App settings → Rewrites and redirects**, add clean-ro
 
 ---
 
-## 4. Optional Future Standalone AWS API Backend
+## 4. Direct AWS Lambda / API Gateway Backend (No LocalStack Required)
 
-Today Amplify hosts the web frontend and points `EXPO_PUBLIC_API_URL` at `https://levelscope.pages.dev`. If you ever want the `/api/*` backend itself hosted on AWS instead of Cloudflare:
-- Reuse `lib/stock-core/` directly inside AWS Lambda (Node.js 22 runtime) behind API Gateway HTTP API or Lambda Function URLs.
-- Wrap the 4 routes (`GET /api/healthz`, `GET /api/stocks/:symbol/analysis`, `POST /api/stocks/:symbol/refresh`, `GET /api/stocks/:symbol/events`) with the same validation, `private, no-store` incremental refresh header, and CORS headers already enforced in `functions/api/`.
-- Point `EXPO_PUBLIC_API_URL` in Amplify to that API Gateway URL.
+The repository includes a thin, zero-LocalStack AWS Lambda HTTP API v2 adapter and standard SAM/CloudFormation template:
+- [`aws/lambda.ts`](../aws/lambda.ts) — Reuses `functions/api/*` and `lib/stock-core/*` directly for `GET/HEAD /api/healthz`, `GET/HEAD /api/stocks/:symbol/analysis`, `POST /api/stocks/:symbol/refresh`, `GET/HEAD /api/stocks/:symbol/events`, and `POST /api/feedback`.
+- [`template.yaml`](../template.yaml) — Standard AWS Serverless template (`nodejs22.x`, esbuild bundling) for deploying directly to AWS Lambda + HTTP API.
+- Tested directly in plain Node.js 22 by `artifacts/levelscope/scripts/test-local-server.cjs` with no Docker or LocalStack dependency.
+- Point `EXPO_PUBLIC_API_URL` in Amplify to the stack's `ApiUrl` output if you want both frontend and API hosted on AWS.

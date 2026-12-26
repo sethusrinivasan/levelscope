@@ -93,3 +93,8 @@ export const onRequestGet = async (context: PagesContext) => {
     });
   }
 };
+
+export const onRequestHead = async (context: PagesContext) => {
+  const res = await onRequestGet(context);
+  return new Response(null, { status: res.status, headers: res.headers });
+};

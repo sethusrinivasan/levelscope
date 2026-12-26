@@ -37,6 +37,7 @@ type PagesHandler = (context: PagesContext) => Promise<Response> | Response;
 
 interface ApiModule {
   onRequestGet?: PagesHandler;
+  onRequestHead?: PagesHandler;
   onRequestPost?: PagesHandler;
   onRequestOptions?: PagesHandler;
 }
@@ -116,9 +117,11 @@ async function handleApiRequest(
       ? mod.onRequestOptions
       : method === 'POST'
         ? mod.onRequestPost
-        : method === 'GET' || method === 'HEAD'
-          ? mod.onRequestGet
-          : undefined;
+        : method === 'HEAD'
+          ? (mod.onRequestHead ?? mod.onRequestGet)
+          : method === 'GET'
+            ? mod.onRequestGet
+            : undefined;
 
   if (!handler) {
     res.writeHead(405, { 'Content-Type': 'application/json' });

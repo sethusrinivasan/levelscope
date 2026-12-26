@@ -111,6 +111,7 @@ Open [http://localhost:8788](http://localhost:8788) in your browser.
 - [Technical Methodology & Math](docs/METHODOLOGY.md)
 - [Local VS Code Debugging Guide](docs/VSCODE_DEBUGGING.md)
 - [Consented Feedback & Flight Recorder Architecture](docs/CONSENTED_FEEDBACK_ARCHITECTURE.md)
+- [Optional Google Sign-In & D1 Profile Sync](docs/OPTIONAL_GOOGLE_AUTH_SETUP.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Android Publishing Guide](docs/ANDROID_PUBLISHING_GUIDE.md)
 - [Cloudflare Pages Deployment](docs/CLOUDFLARE_DEPLOYMENT_GUIDE.md)

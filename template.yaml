@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: LevelScope API (AWS Lambda HTTP API v2, zero-LocalStack standard SAM/CloudFormation template)
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 20
+    MemorySize: 256
+
+Resources:
+  LevelScopeApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: aws/lambda.handler
+      Environment:
+        Variables:
+          GITHUB_FEEDBACK_REPO: sethusrinivasan/levelscope
+      Events:
+        Healthz:
+          Type: HttpApi
+          Properties:
+            Path: /api/healthz
+            Method: ANY
+        Feedback:
+          Type: HttpApi
+          Properties:
+            Path: /api/feedback
+            Method: ANY
+        StockRoutes:
+          Type: HttpApi
+          Properties:
+            Path: /api/stocks/{symbol}/{action}
+            Method: ANY
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Format: esm
+        Sourcemap: true
+        EntryPoints:
+          - aws/lambda.ts
+
+Outputs:
+  ApiUrl:
+    Description: AWS HTTP API endpoint URL (set as EXPO_PUBLIC_API_URL in AWS Amplify if hosting API on AWS)
+    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com'

@@ -24,3 +24,14 @@ export const onRequestGet = async () => {
     },
   });
 };
+
+export const onRequestHead = async () => {
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "public, max-age=60",
+      ...CORS_HEADERS,
+    },
+  });
+};

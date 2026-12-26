@@ -182,6 +182,48 @@ async function run() {
   assert.equal(hit.headers.get('X-Cache-Status'), 'HIT');
   assert.equal((await hit.json()).price, 104);
 
+  const headRes = await analysisFn.onRequestHead({
+    params: { symbol: 'TEST' },
+    request: new Request('https://levelscope.pages.dev/api/stocks/TEST/analysis', { method: 'HEAD' }),
+  });
+  assert.equal(headRes.status, 200);
+  assert.equal(headRes.headers.get('Content-Type'), 'application/json');
+  assert.equal(await headRes.text(), '');
+
+  // Non-US exchange timezone bar date formatting (23:00 UTC on Nov 25 is Nov 26 in Australia/Sydney)
+  fetchImpl = async (url) => {
+    if (url.includes('interval=5m')) return { ok: false, status: 404 };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        chart: {
+          result: [
+            {
+              meta: {
+                symbol: 'CBA.AX',
+                currency: 'AUD',
+                exchangeTimezoneName: 'Australia/Sydney',
+                regularMarketPrice: 120,
+                regularMarketTime: Math.floor(Date.parse('2026-11-27T04:00:00Z') / 1000),
+              },
+              timestamp: [
+                Math.floor(Date.parse('2026-11-25T23:00:00Z') / 1000),
+                Math.floor(Date.parse('2026-11-26T23:00:00Z') / 1000),
+              ],
+              indicators: {
+                quote: [{ open: [115, 118], high: [119, 121], low: [114, 117], close: [118, 120], volume: [1000, 1100] }],
+              },
+            },
+          ],
+        },
+      }),
+    };
+  };
+  const sydRes = await stockService.getOrFetchAnalysis('CBA.AX', true);
+  assert.equal(sydRes.candles[0].date, '2026-11-26', 'Bar date must use exchange timezone, not UTC');
+  assert.equal(sydRes.candles[1].date, '2026-11-27', 'Bar date must use exchange timezone, not UTC');
+
   // 2c. CRITICAL regression: incremental POST /refresh with client candles MUST NOT poison edge or isolate cache
   const refreshCaches = makeFakeCaches();
   const refreshFn = loadFromRoot(

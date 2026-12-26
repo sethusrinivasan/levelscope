@@ -185,3 +185,11 @@ export const onRequestGet = async (context: {
     }
   );
 };
+
+export const onRequestHead = async (context: {
+  params: { symbol: string | string[] };
+  request: Request;
+}) => {
+  const res = await onRequestGet(context);
+  return new Response(null, { status: res.status, headers: res.headers });
+};

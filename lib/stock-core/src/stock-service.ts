@@ -238,11 +238,29 @@ async function fetchExtendedHours(
   }
 }
 
+function formatBarDate(timestampSec: number, timezone?: string): string {
+  const date = new Date(timestampSec * 1000);
+  if (timezone) {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(date);
+    } catch {
+      // Fall back to UTC if exchange timezone is missing or invalid
+    }
+  }
+  return date.toISOString().slice(0, 10);
+}
+
 function extractCompletedCandles(result: YahooResult): { candles: Candle[]; completedBars: { timestamp: number; close: number }[] } {
   const quote = result.indicators.quote[0];
   if (!quote || !result.timestamp) throw new Error("Yahoo daily prices are unavailable.");
 
   const session = result.meta.currentTradingPeriod?.regular;
+  const timezone = result.meta.exchangeTimezoneName;
   const now = Date.now() / 1000;
   const candles: Candle[] = [];
   const completedBars: { timestamp: number; close: number }[] = [];
@@ -259,7 +277,7 @@ function extractCompletedCandles(result: YahooResult): { candles: Candle[]; comp
     }
     if (close! <= 0 || high! < low!) return;
     candles.push({
-      date: new Date(timestamp * 1000).toISOString().slice(0, 10),
+      date: formatBarDate(timestamp, timezone),
       open: open!,
       high: high!,
       low: low!,
