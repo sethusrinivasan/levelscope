@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Link } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -112,9 +113,20 @@ export function Disclaimer() {
       <Text style={{ fontFamily: F.r, fontSize: 12, lineHeight: 18, color: c.mutedForeground }}>
         Market data provided by Yahoo Finance. Charts use daily candles; portfolio values use the latest available market quote or a clearly labeled daily-close fallback. Data may be delayed and is not a live streaming feed. LevelScope calculates technical indicators using its own transparent methodology. Educational information only, not financial advice.
       </Text>
-      <Text testID="footer-build-info" style={{ fontFamily: F.m, fontSize: 11, color: c.mutedForeground }}>
-        LevelScope v{FOOTER_BUILD_VERSION} · Build #{FOOTER_BUILD_NUMBER} · Built {FOOTER_BUILD_TIMESTAMP}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <Text testID="footer-build-info" style={{ fontFamily: F.m, fontSize: 10.5, color: c.mutedForeground }}>
+          LevelScope v{FOOTER_BUILD_VERSION} · Build #{FOOTER_BUILD_NUMBER} · Deployed {FOOTER_BUILD_TIMESTAMP}
+        </Text>
+        <Link
+          testID="footer-feedback-link"
+          href="/feedback"
+          accessibilityRole="link"
+          accessibilityLabel="Open feedback and local flight recorder diagnostics"
+          style={{ fontFamily: F.s, fontSize: 11, color: c.primary, textDecorationLine: 'underline' }}
+        >
+          Feedback & logs
+        </Link>
+      </View>
     </View>
   );
 }

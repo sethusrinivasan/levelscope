@@ -352,7 +352,130 @@ async function run() {
   assert.equal(offlineRes.status, 200);
   assert.deepEqual((await offlineRes.json()).news, []);
 
-  console.log('PASS: API functions (healthz, analysis MISS/HIT, ticker validation, refresh cache-poisoning prevention & body limits, regular-session pre-market suppression, query1->query2 failover, events URL filtering & prototype guard).');
+  // 4. /api/feedback + feedback-classifier (consent gate, redaction, fingerprinting, GitHub create vs +1 dedup)
+  const classifier = loadFromRoot('lib/stock-core/src/feedback-classifier.ts', {}, {
+    crypto: globalThis.crypto,
+    TextEncoder: globalThis.TextEncoder,
+  });
+  let ghFetchCalls = [];
+  let ghSearchResult = [];
+  const feedbackFn = loadFromRoot(
+    'functions/api/feedback.ts',
+    { '../../lib/stock-core/src/feedback-classifier': classifier },
+    {
+      AbortSignal: { timeout: () => undefined },
+      fetch: async (url, init) => {
+        ghFetchCalls.push({ url, method: init?.method || 'GET', body: init?.body });
+        if (url.includes('/search/issues')) {
+          return { ok: true, status: 200, json: async () => ({ items: ghSearchResult }) };
+        }
+        if (url.includes('/reactions')) {
+          return { ok: true, status: 201, json: async () => ({}) };
+        }
+        if (url.includes('/comments')) {
+          return { ok: true, status: 201, json: async () => ({}) };
+        }
+        if (url.includes('/issues')) {
+          return { ok: true, status: 201, json: async () => ({ number: 99, html_url: 'https://github.com/sethusrinivasan/levelscope/issues/99' }) };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      },
+    },
+  );
+
+  // 4a. Unconsented request rejected (400)
+  const noConsent = await feedbackFn.onRequestPost({
+    request: new Request('https://levelscope.pages.dev/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ schemaVersion: 1, consent: { explicitUserConsent: false }, events: [] }),
+    }),
+  });
+  assert.equal(noConsent.status, 400, 'Feedback without explicit consent must return 400');
+
+  // 4b. Oversized (>256 KB) rejected (413)
+  const bigFb = await feedbackFn.onRequestPost({
+    request: new Request('https://levelscope.pages.dev/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'content-length': String(300 * 1024) },
+      body: 'x',
+    }),
+  });
+  assert.equal(bigFb.status, 413);
+
+  // 4c. Server-side redaction + dry-run classification when token unset
+  const leakyBundle = {
+    schemaVersion: 1,
+    app: { name: 'LevelScope', version: '1.0.0', buildNumber: '45', deployedAt: '2026-12-26 16:00:00 UTC' },
+    environment: { platform: 'android', viewport: '390x844', currentPath: '/portfolio' },
+    consent: { explicitUserConsent: true },
+    userFeedback: {
+      category: 'bug',
+      message: 'Failed for alice@example.com from 192.168.1.55 @admin #123 ghp_1234567890abcdefghijklmno',
+    },
+    events: [
+      {
+        ts: '2026-12-26T16:00:00Z',
+        kind: 'api',
+        name: 'GET /api/stocks/PLTR/analysis?token=abc',
+        detail: { status: 429, ok: false, durationMs: 320, cfRay: 'abc123-HNL', traceId: 'tr-123', shares: 99, averageCost: 50 },
+      },
+    ],
+  };
+  const dryRes = await feedbackFn.onRequestPost({
+    request: new Request('https://levelscope.pages.dev/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(leakyBundle),
+    }),
+  });
+  assert.equal(dryRes.status, 200);
+  const dryJson = await dryRes.json();
+  assert.equal(dryJson.mode, 'analyzed_only');
+  assert.equal(dryJson.classification.category, 'api-rate-limit');
+  assert.equal(dryJson.classification.severity, 'P1');
+  assert.equal(dryJson.classification.topEndpoint, '/api/stocks/:symbol/analysis');
+  assert(!dryJson.classification.issueBody.includes('alice@example.com'));
+  assert(!dryJson.classification.issueBody.includes('192.168.1.55'));
+  assert(!dryJson.classification.issueBody.includes('ghp_1234567890'));
+  assert(!dryJson.classification.issueBody.includes('@admin'), 'Mentions must be defused with zero-width space');
+  assert(!dryJson.classification.issueBody.includes('#123'), 'Issue refs must be defused');
+  assert(!dryJson.classification.issueBody.includes('99'), 'Redacted shares count must not leak');
+
+  // 4d. Creates new GitHub issue when no matching fingerprint exists
+  ghFetchCalls = [];
+  ghSearchResult = [];
+  const createRes = await feedbackFn.onRequestPost({
+    env: { GITHUB_FEEDBACK_TOKEN: 'fake-token', GITHUB_FEEDBACK_REPO: 'sethusrinivasan/levelscope' },
+    request: new Request('https://levelscope.pages.dev/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(leakyBundle),
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  assert.equal((await createRes.json()).mode, 'created');
+  assert(ghFetchCalls.some((c) => c.method === 'POST' && c.url.endsWith('/issues')));
+
+  // 4e. Deduplicates & posts +1 reaction/comment when matching open fingerprint exists
+  ghFetchCalls = [];
+  ghSearchResult = [{ number: 42, html_url: 'https://github.com/sethusrinivasan/levelscope/issues/42' }];
+  const dedupRes = await feedbackFn.onRequestPost({
+    env: { GITHUB_FEEDBACK_TOKEN: 'fake-token', GITHUB_FEEDBACK_REPO: 'sethusrinivasan/levelscope' },
+    request: new Request('https://levelscope.pages.dev/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(leakyBundle),
+    }),
+  });
+  assert.equal(dedupRes.status, 200);
+  const dedupJson = await dedupRes.json();
+  assert.equal(dedupJson.mode, 'deduplicated');
+  assert.equal(dedupJson.issueNumber, 42);
+  assert(ghFetchCalls.some((c) => c.url.includes('/issues/42/reactions')));
+  assert(ghFetchCalls.some((c) => c.url.includes('/issues/42/comments')));
+
+  console.log('PASS: API functions (healthz, analysis MISS/HIT, ticker validation, refresh cache-poisoning prevention & body limits, regular-session pre-market suppression, query1->query2 failover, events URL filtering & prototype guard, feedback auto-triage/redaction/GitHub +1 dedup).');
 }
 
 run().catch((err) => {

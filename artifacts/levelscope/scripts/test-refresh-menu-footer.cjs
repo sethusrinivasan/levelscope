@@ -58,6 +58,7 @@ async function testFooterBuildInfo() {
     'components/ui.tsx',
     {
       react,
+      'expo-router': { Link: 'link' },
       'react-native': {
         Animated: { View: 'animated-view', Value: class {} },
         Platform: { OS: 'web' },
@@ -68,7 +69,7 @@ async function testFooterBuildInfo() {
       },
       '@expo/vector-icons': { Feather: 'icon' },
       'expo-haptics': { selectionAsync: async () => {} },
-      '@/hooks/useColors': { useColors: () => ({ border: '#ccc', mutedForeground: '#666' }) },
+      '@/hooks/useColors': { useColors: () => ({ border: '#ccc', mutedForeground: '#666', primary: '#1f4e5a' }) },
     },
     {
       process: {
@@ -86,7 +87,10 @@ async function testFooterBuildInfo() {
   const rendered = flatText(buildText);
   assert(rendered.includes('v1.0.0'), 'Footer must display version');
   assert(rendered.includes('#42'), 'Footer must display build number');
-  assert(rendered.includes('2026-12-03 22:00:00 UTC'), 'Footer must display build timestamp');
+  assert(rendered.includes('Deployed 2026-12-03 22:00:00 UTC'), 'Footer must display deployed timestamp');
+  const feedbackLink = flatten(tree).find((n) => n.props?.testID === 'footer-feedback-link');
+  assert(feedbackLink, 'Footer must include feedback link');
+  assert.equal(feedbackLink.props.href, '/feedback', 'Feedback link must route to /feedback');
 }
 
 async function testIncrementalRefreshClientAndBackend() {

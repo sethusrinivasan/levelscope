@@ -21,20 +21,22 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   build-android:
     name: Build Android (Google Play & Amazon Appstore)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -92,35 +94,43 @@ jobs:
       - name: Configure Keystore / Release Signing
         id: keystore
         shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd artifacts/levelscope/android/app
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+          SIGNING_ENV="$RUNNER_TEMP/android-signing.env"
+          umask 077
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "Using repository signing keystore secret..."
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
-            echo "KEYSTORE_FILE=release.keystore" >> $GITHUB_OUTPUT
-            echo "KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> $GITHUB_OUTPUT
-            echo "KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> $GITHUB_OUTPUT
-            echo "KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> $GITHUB_OUTPUT
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            {
+              printf 'KEYSTORE_FILE=%q\n' "release.keystore"
+              printf 'KEYSTORE_PASSWORD=%q\n' "$ANDROID_KEYSTORE_PASSWORD"
+              printf 'KEY_ALIAS=%q\n' "$ANDROID_KEY_ALIAS"
+              printf 'KEY_PASSWORD=%q\n' "$ANDROID_KEY_PASSWORD"
+            } > "$SIGNING_ENV"
           else
             echo "Generating automated release signing key for installable artifacts..."
             keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore \
               -alias levelscope-release -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass levelscopepass -keypass levelscopepass \
               -dname "CN=LevelScope, OU=Mobile, O=LevelScope, L=San Francisco, S=CA, C=US"
-            echo "KEYSTORE_FILE=release.keystore" >> $GITHUB_OUTPUT
-            echo "KEYSTORE_PASSWORD=levelscopepass" >> $GITHUB_OUTPUT
-            echo "KEY_ALIAS=levelscope-release" >> $GITHUB_OUTPUT
-            echo "KEY_PASSWORD=levelscopepass" >> $GITHUB_OUTPUT
+            {
+              printf 'KEYSTORE_FILE=%q\n' "release.keystore"
+              printf 'KEYSTORE_PASSWORD=%q\n' "levelscopepass"
+              printf 'KEY_ALIAS=%q\n' "levelscope-release"
+              printf 'KEY_PASSWORD=%q\n' "levelscopepass"
+            } > "$SIGNING_ENV"
           fi
 
       - name: Inject Signing Configuration into Gradle
         shell: bash
-        env:
-          KEYSTORE_FILE: ${{ steps.keystore.outputs.KEYSTORE_FILE }}
-          KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ steps.keystore.outputs.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ steps.keystore.outputs.KEY_PASSWORD }}
         run: |
+          # shellcheck disable=SC1090
+          source "$RUNNER_TEMP/android-signing.env"
           cd artifacts/levelscope/android
           printf "\nMYAPP_UPLOAD_STORE_FILE=%s\nMYAPP_UPLOAD_KEY_ALIAS=%s\nMYAPP_UPLOAD_STORE_PASSWORD=%s\nMYAPP_UPLOAD_KEY_PASSWORD=%s\n" \
             "$KEYSTORE_FILE" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" >> gradle.properties
@@ -141,31 +151,34 @@ jobs:
       - name: Sign APK and AAB
         shell: bash
         run: |
+          # shellcheck disable=SC1090
+          source "$RUNNER_TEMP/android-signing.env"
           cd artifacts/levelscope/android/app
           APK_DIR="build/outputs/apk/release"
-          RAW_APK=$(find $APK_DIR -name "*.apk" | head -n 1)
+          RAW_APK=$(find "$APK_DIR" -name "*.apk" | head -n 1)
           echo "Found APK: $RAW_APK"
-          
+
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore release.keystore \
-            -storepass ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }} \
-            -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
-            $RAW_APK ${{ steps.keystore.outputs.KEY_ALIAS }} || true
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            "$RAW_APK" "$KEY_ALIAS" || true
 
           mkdir -p "$GITHUB_WORKSPACE/build-artifacts"
           cp "$RAW_APK" "$GITHUB_WORKSPACE/build-artifacts/levelscope-amazon-appstore.apk"
           cp "$RAW_APK" "$GITHUB_WORKSPACE/build-artifacts/levelscope.apk"
-          
+
           AAB_DIR="build/outputs/bundle/release"
-          RAW_AAB=$(find $AAB_DIR -name "*.aab" | head -n 1)
+          RAW_AAB=$(find "$AAB_DIR" -name "*.aab" | head -n 1)
           echo "Found AAB: $RAW_AAB"
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore release.keystore \
-            -storepass ${{ steps.keystore.outputs.KEYSTORE_PASSWORD }} \
-            -keypass ${{ steps.keystore.outputs.KEY_PASSWORD }} \
-            $RAW_AAB ${{ steps.keystore.outputs.KEY_ALIAS }} || true
-            
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            "$RAW_AAB" "$KEY_ALIAS" || true
+
           cp "$RAW_AAB" "$GITHUB_WORKSPACE/build-artifacts/levelscope-google-play.aab"
+          rm -f "$RUNNER_TEMP/android-signing.env"
 
       - name: Upload Amazon Appstore APK Artifact
         uses: actions/upload-artifact@v7
@@ -183,14 +196,39 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload Combined APK Artifact for Release
+        uses: actions/upload-artifact@v7
+        with:
+          name: levelscope-release-apk
+          path: build-artifacts/levelscope.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-android
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android Release Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: build-artifacts
+
+      - name: Flatten Release Files
+        run: |
+          mkdir -p release-files
+          find build-artifacts -type f \( -name "*.apk" -o -name "*.aab" \) -exec cp {} release-files/ \;
+
       - name: Create GitHub Release with Installable APK
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           name: LevelScope ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           files: |
-            build-artifacts/levelscope.apk
-            build-artifacts/levelscope-amazon-appstore.apk
-            build-artifacts/levelscope-google-play.aab
+            release-files/levelscope.apk
+            release-files/levelscope-amazon-appstore.apk
+            release-files/levelscope-google-play.aab
           generate_release_notes: true

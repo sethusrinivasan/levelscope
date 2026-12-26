@@ -76,6 +76,10 @@ function matchApiRoute(pathname: string): { file: string; params: Record<string,
     return { file: 'healthz.ts', params: {} };
   }
 
+  if (pathname === '/api/feedback') {
+    return { file: 'feedback.ts', params: {} };
+  }
+
   const stockMatch = /^\/api\/stocks\/([^/]+)\/(analysis|refresh|events)$/.exec(pathname);
   if (stockMatch) {
     return {

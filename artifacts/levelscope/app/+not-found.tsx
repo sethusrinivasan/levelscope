@@ -1,6 +1,7 @@
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import { Disclaimer } from '@/components/ui';
 
 export default function NotFoundScreen() {
   const colors = useColors();
@@ -18,6 +19,10 @@ export default function NotFoundScreen() {
             Go to home screen!
           </Text>
         </Link>
+
+        <View style={{ width: '100%', maxWidth: 640, marginTop: 28 }}>
+          <Disclaimer />
+        </View>
       </View>
     </>
   );

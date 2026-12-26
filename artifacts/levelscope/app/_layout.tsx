@@ -8,6 +8,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
 import { RefreshProvider } from '@/context/RefreshContext';
 import { OrderBookProvider } from '@/context/OrderBookContext';
+import { FlightRecorderProvider } from '@/context/FlightRecorderContext';
 import { AnalysisCache, ANALYSIS_CACHE_OPTIONS } from '@/context/AnalysisCache';
 import { LaunchDisclaimer } from '@/components/LaunchDisclaimer';
 import { setBaseUrl } from '@workspace/api-client-react';
@@ -55,6 +56,7 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerBackTitle: 'Back' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="about-data" options={{ title: 'About This Data' }} />
+      <Stack.Screen name="feedback" options={{ title: 'Feedback & Diagnostics' }} />
     </Stack>
   );
 }
@@ -80,6 +82,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <StatusBar style="dark" />
         <QueryClientProvider client={queryClient}>
+          <FlightRecorderProvider>
           <LaunchDisclaimer>
           <AnalysisCache>
           <AppProvider>
@@ -95,6 +98,7 @@ export default function RootLayout() {
           </AppProvider>
           </AnalysisCache>
           </LaunchDisclaimer>
+          </FlightRecorderProvider>
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

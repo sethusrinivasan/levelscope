@@ -54,7 +54,9 @@ const shared = {
   '@/hooks/useColors': { useColors: () => ({}) },
 };
 const ui = load('components/ui.tsx', {
-  ...shared, '@expo/vector-icons': { Feather: 'icon' },
+  ...shared,
+  'expo-router': { Link: 'link' },
+  '@expo/vector-icons': { Feather: 'icon' },
   'expo-haptics': { selectionAsync: async () => {} },
 });
 const { LevelChart } = load('components/LevelChart.tsx', {

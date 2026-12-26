@@ -333,6 +333,34 @@ export function HeaderMenuBar({
               </View>
               <Feather name="chevron-right" size={16} color={c.mutedForeground} />
             </Pressable>
+
+            <Pressable
+              testID="menu-feedback"
+              accessibilityRole="button"
+              onPress={() => {
+                tap();
+                setMenuOpen(false);
+                router.push('/feedback');
+              }}
+              style={({ pressed }) => [
+                styles.menuAction,
+                {
+                  backgroundColor: c.secondary,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Feather name="message-square" size={16} color={c.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: F.s, fontSize: 14, color: c.foreground }}>
+                  Feedback & Diagnostics
+                </Text>
+                <Text style={{ fontFamily: F.r, fontSize: 12, color: c.mutedForeground }}>
+                  Screenshot, local flight logs & consented sharing
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={c.mutedForeground} />
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>

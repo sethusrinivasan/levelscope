@@ -25,7 +25,7 @@
 #     - typescript
 #
 # ============================================================================
-minimumReleaseAge: 0
+minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
   - wrangler
@@ -46,7 +46,6 @@ catalog:
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2
-  framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   # Must be this exact version because expo requires it
   react: 19.1.0
@@ -81,3 +80,8 @@ overrides:
   esbuild: "0.28.2"
   # orval pins js-yaml to an exact version older than the CVE fix (>=4.3.2)
   js-yaml: '4.3.2'
+  # Security overrides: clear cross-spawn (critical/high), domutils (high/mod), css-what (mod), minimatch (mod), semver (mod)
+  "cross-spawn@^7": "^7.1.2"
+  "semver@^6": "^6.3.2"
+  "minimatch@^10": "^11.0.8"
+  "css-select@^5": "^7.0.0"

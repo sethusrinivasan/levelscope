@@ -1,0 +1,26 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - corepack enable
+        - corepack prepare pnpm@10.26.1 --activate
+        - pnpm config set store-dir .pnpm-store
+        - pnpm install --frozen-lockfile
+    build:
+      commands:
+        - export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://levelscope.pages.dev}"
+        - export EXPO_PUBLIC_BUILD_NUMBER="${EXPO_PUBLIC_BUILD_NUMBER:-${AWS_JOB_ID:-1}}"
+        - export EXPO_PUBLIC_BUILD_TIMESTAMP="${EXPO_PUBLIC_BUILD_TIMESTAMP:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+        - pnpm run test
+        - pnpm run typecheck
+        - pnpm run build:web
+        - if [ -f artifacts/levelscope/dist/+not-found.html ]; then cp artifacts/levelscope/dist/+not-found.html artifacts/levelscope/dist/404.html; fi
+  artifacts:
+    baseDirectory: artifacts/levelscope/dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .pnpm-store/**/*
+      - node_modules/**/*
