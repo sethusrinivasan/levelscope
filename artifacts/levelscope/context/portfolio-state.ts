@@ -25,7 +25,57 @@ export const PORTFOLIO_KEY = 'levelscope.portfolio.v1';
 export const LEGACY_WATCHLIST_KEY = 'levelscope.watchlist.v1';
 export const FALLBACK_PORTFOLIO_KEY = 'levelwise.portfolio.v1';
 export const FALLBACK_LEGACY_WATCHLIST_KEY = 'levelwise.watchlist.v1';
-const STARTERS = ['NVDA', 'MSFT', 'AMZN', 'PLTR', 'GOOG', 'HOOD', 'ANT', 'META', 'TSLA', 'SPCX'];
+export const WATCHLISTS_KEY = 'levelscope.watchlists.v1';
+
+export interface SavedWatchlist {
+  name: string;
+  tickers: string[];
+  updatedAt: string;
+  description?: string;
+  builtIn?: boolean;
+}
+
+// Static snapshot of the top 10 S&P 500 stocks by market cap (Dec 2026).
+export const SP500_TOP_10_TICKERS: readonly string[] = [
+  'AAPL', 'GOOGL', 'MSFT', 'NVDA', 'AMZN', 'AVGO', 'META', 'TSLA', 'LLY', 'BRK-B',
+];
+
+const STARTERS = [...SP500_TOP_10_TICKERS];
+
+export const PRESET_WATCHLISTS: readonly SavedWatchlist[] = [
+  {
+    name: 'S&P 500 Top 10',
+    tickers: [...SP500_TOP_10_TICKERS],
+    updatedAt: '2026-12-27',
+    description: 'Static snapshot of top 10 S&P 500 companies by market cap (Dec 2026).',
+    builtIn: true,
+  },
+  {
+    name: 'Buried',
+    tickers: ['MOH', 'LULU', 'SLM', 'BRKR'],
+    updatedAt: '2025-11-03',
+    description: 'Michael Burry / Scion Asset Management final SEC 13F (Q3 2025, filed Nov 3, 2025 before deregistering). BRKR proxies Bruker preferred shares.',
+    builtIn: true,
+  },
+  {
+    name: 'Potus',
+    tickers: ['DJT', 'GOOGL', 'AAPL', 'NVDA', 'AVGO', 'AMZN', 'MSFT', 'META'],
+    updatedAt: '2026-12-27',
+    description: 'Notable publicly traded equities from Donald Trump OGE Form 278/278-T disclosures (held via trust/third-party managers; value brackets fluctuate).',
+    builtIn: true,
+  },
+  {
+    name: 'Buffet',
+    tickers: [
+      'AAPL', 'AXP', 'KO', 'GOOGL', 'BAC', 'CVX', 'OXY', 'MCO', 'CB', 'GOOG',
+      'KHC', 'DAL', 'DVA', 'SIRI', 'LEN', 'KR', 'VRSN', 'LLYVK', 'ALLY', 'NYT',
+    ],
+    updatedAt: '2026-11-16',
+    description: 'Top 20 equity holdings from Berkshire Hathaway Q3 2026 SEC Form 13F (filed Nov 16, 2026).',
+    builtIn: true,
+  },
+];
+
 export const emptyPortfolio = (): PortfolioState => ({ version: 1, watchlist: [], holdings: {} });
 
 export function normalizeTicker(value: string): string {
@@ -151,5 +201,109 @@ export function importPositions(state: PortfolioState, input: Record<string, Hol
     ...state,
     watchlist: [...state.watchlist, ...Object.keys(validated).filter(s => !state.watchlist.includes(s))],
     holdings: { ...state.holdings, ...validated },
+  };
+}
+
+export function normalizeWatchlistName(raw: string): string {
+  const name = raw.trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 40) {
+    throw new Error('Watchlist name must be between 1 and 40 characters.');
+  }
+  return name;
+}
+
+function isBuiltInName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return PRESET_WATCHLISTS.some((p) => p.name.toLowerCase() === lower);
+}
+
+export function restoreNamedWatchlists(raw: string | null): SavedWatchlist[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: SavedWatchlist[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const candidate = item as Partial<SavedWatchlist>;
+      if (typeof candidate.name !== 'string') continue;
+      let name: string;
+      let cleanTickers: string[];
+      try {
+        name = normalizeWatchlistName(candidate.name);
+        cleanTickers = tickers(candidate.tickers);
+      } catch {
+        continue;
+      }
+      const key = name.toLowerCase();
+      if (isBuiltInName(name) || seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        name,
+        tickers: cleanTickers,
+        updatedAt: typeof candidate.updatedAt === 'string' && candidate.updatedAt ? candidate.updatedAt : 'saved',
+      });
+    }
+    return out.slice(0, 50);
+  } catch {
+    return [];
+  }
+}
+
+export function upsertNamedWatchlist(
+  lists: SavedWatchlist[],
+  rawName: string,
+  rawTickers: string[],
+): SavedWatchlist[] {
+  const name = normalizeWatchlistName(rawName);
+  if (isBuiltInName(name)) {
+    throw new Error(`"${name}" is a built-in watchlist. Choose another name to save your copy.`);
+  }
+  const cleanTickers = tickers(rawTickers);
+  if (cleanTickers.length === 0) {
+    throw new Error('Add at least one ticker before saving a named watchlist.');
+  }
+  const entry: SavedWatchlist = {
+    name,
+    tickers: cleanTickers,
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  const idx = lists.findIndex((w) => w.name.toLowerCase() === name.toLowerCase());
+  if (idx >= 0) {
+    const next = [...lists];
+    next[idx] = entry;
+    return next;
+  }
+  if (lists.length >= 50) {
+    throw new Error('You can save up to 50 custom watchlists. Delete an old one first.');
+  }
+  return [...lists, entry];
+}
+
+export function deleteNamedWatchlist(lists: SavedWatchlist[], rawName: string): SavedWatchlist[] {
+  const name = normalizeWatchlistName(rawName);
+  if (isBuiltInName(name)) {
+    throw new Error(`"${name}" is a built-in watchlist and cannot be deleted.`);
+  }
+  return lists.filter((w) => w.name.toLowerCase() !== name.toLowerCase());
+}
+
+/**
+ * Replaces the active watchlist with nextTickers while automatically preserving
+ * any tickers that have saved holdings so loading a preset never loses positions.
+ */
+export function applyWatchlist(
+  state: PortfolioState,
+  nextTickers: string[],
+): { state: PortfolioState; keptHeld: string[] } {
+  const clean = tickers(nextTickers);
+  const keptHeld = Object.keys(state.holdings).filter((sym) => !clean.includes(sym));
+  return {
+    state: {
+      ...state,
+      watchlist: [...clean, ...keptHeld],
+    },
+    keptHeld,
   };
 }

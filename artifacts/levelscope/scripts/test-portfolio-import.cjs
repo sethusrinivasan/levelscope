@@ -125,6 +125,7 @@ async function checkStorageAndPicker() {
     '@react-native-async-storage/async-storage': { default: storage, __esModule: true },
     'react-native': { Alert: { alert: (...args) => alerts.push(args) } },
     './portfolio-state': state,
+    '@/lib/flight-recorder': { flightRecorder: { record: () => {} } },
   });
   const context = AppProvider({ children: null });
   effects.forEach(fn => fn());

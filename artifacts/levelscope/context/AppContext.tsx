@@ -2,12 +2,16 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import {
-  PORTFOLIO_KEY, LEGACY_WATCHLIST_KEY,
+  PORTFOLIO_KEY, LEGACY_WATCHLIST_KEY, WATCHLISTS_KEY, PRESET_WATCHLISTS,
   emptyPortfolio, restorePortfolio,
+  restoreNamedWatchlists, upsertNamedWatchlist, deleteNamedWatchlist, applyWatchlist,
   addTicker, removeTicker, moveTicker, setHolding, clearPosition, importPositions,
-  type Holding, type PortfolioState,
+  type Holding, type PortfolioState, type SavedWatchlist,
 } from './portfolio-state';
-export type { Holding } from './portfolio-state';
+import { flightRecorder } from '@/lib/flight-recorder';
+export type { Holding, SavedWatchlist } from './portfolio-state';
+
+type LoadWatchlistResult = { ok: boolean; name?: string; count?: number; keptHeld?: string[]; error?: string };
 
 type Ctx = {
   symbol: string;
@@ -15,6 +19,9 @@ type Ctx = {
   watchlist: string[];
   holdings: Record<string, Holding>;
   ready: boolean;
+  presetWatchlists: readonly SavedWatchlist[];
+  savedWatchlists: SavedWatchlist[];
+  activeWatchlistName: string | null;
   isSaved: (s: string) => boolean;
   add: (s: string) => Promise<boolean>;
   toggle: (s: string) => Promise<boolean>;
@@ -23,14 +30,20 @@ type Ctx = {
   saveHolding: (s: string, holding: Holding) => Promise<boolean>;
   clearHolding: (s: string) => Promise<boolean>;
   importHoldings: (positions: Record<string, Holding>) => Promise<boolean>;
+  saveWatchlistAs: (name: string) => Promise<{ ok: boolean; error?: string; name?: string }>;
+  loadWatchlist: (name: string) => Promise<LoadWatchlistResult>;
+  deleteWatchlist: (name: string) => Promise<{ ok: boolean; error?: string }>;
 };
 const AppContext = createContext<Ctx | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [symbol, setSymbolState] = useState<string>('PLTR');
+  const [symbol, setSymbolState] = useState<string>('AAPL');
   const [portfolio, setPortfolio] = useState<PortfolioState>(emptyPortfolio);
+  const [savedWatchlists, setSavedWatchlists] = useState<SavedWatchlist[]>([]);
+  const [activeWatchlistName, setActiveWatchlistName] = useState<string | null>(null);
   const [ready, setReady] = useState<boolean>(false);
   const current = useRef<PortfolioState>(portfolio);
+  const watchlistsRef = useRef<SavedWatchlist[]>([]);
   const writable = useRef(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -42,10 +55,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const legacy = raw === null ? await AsyncStorage.getItem(LEGACY_WATCHLIST_KEY) : null;
         const saved = restorePortfolio(raw, legacy);
         if (raw === null) await AsyncStorage.setItem(PORTFOLIO_KEY, JSON.stringify(saved));
+        const rawLists = await AsyncStorage.getItem(WATCHLISTS_KEY).catch(() => null);
+        const named = restoreNamedWatchlists(rawLists);
         if (!active) return;
         current.current = saved;
+        watchlistsRef.current = named;
         writable.current = true;
         setPortfolio(saved);
+        setSavedWatchlists(named);
+        // Highlight matching preset/custom list if the current tickers match exactly.
+        const key = saved.watchlist.join(',');
+        const match = [...PRESET_WATCHLISTS, ...named].find((w) => w.tickers.join(',') === key);
+        setActiveWatchlistName(match?.name ?? null);
       } catch {
         if (active) Alert.alert('Portfolio unavailable', 'Your saved watchlist or holdings could not be read. Nothing has been overwritten. Reopen the app to retry before making changes.');
       } finally {
@@ -96,8 +117,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return state.watchlist.includes(s.trim().toUpperCase()) ? removeTicker(state, s) : addTicker(state, s);
   }), [commit]);
 
-  const value = useMemo(() => ({ symbol, setSymbol, watchlist, holdings, ready, isSaved, add, toggle, remove, move, saveHolding, clearHolding, importHoldings }),
-    [symbol, setSymbol, watchlist, holdings, ready, isSaved, add, toggle, remove, move, saveHolding, clearHolding, importHoldings]);
+  const saveWatchlistAs = useCallback(async (rawName: string) => {
+    try {
+      const next = upsertNamedWatchlist(watchlistsRef.current, rawName, current.current.watchlist);
+      await AsyncStorage.setItem(WATCHLISTS_KEY, JSON.stringify(next));
+      const trimmed = rawName.trim().replace(/\s+/g, ' ');
+      watchlistsRef.current = next;
+      setSavedWatchlists(next);
+      setActiveWatchlistName(trimmed);
+      flightRecorder.record('interaction', 'watchlist_saved', { name: trimmed, count: current.current.watchlist.length });
+      return { ok: true, name: trimmed };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Could not save watchlist.' };
+    }
+  }, []);
+
+  const loadWatchlist = useCallback(async (name: string): Promise<LoadWatchlistResult> => {
+    const target = [...PRESET_WATCHLISTS, ...watchlistsRef.current].find(
+      (w) => w.name.toLowerCase() === name.trim().toLowerCase(),
+    );
+    if (!target) return { ok: false, error: `Watchlist "${name}" was not found.` };
+    let keptHeld: string[] = [];
+    const ok = await commit((state) => {
+      const applied = applyWatchlist(state, target.tickers);
+      keptHeld = applied.keptHeld;
+      return applied.state;
+    });
+    if (!ok) return { ok: false, error: 'Could not load watchlist.' };
+    setActiveWatchlistName(target.name);
+    if (target.tickers.length > 0 && !target.tickers.includes(symbol)) {
+      setSymbolState(target.tickers[0]!);
+    }
+    flightRecorder.record('interaction', 'watchlist_loaded', {
+      name: target.name,
+      count: target.tickers.length,
+      keptHeld: keptHeld.length,
+    });
+    return { ok: true, name: target.name, count: target.tickers.length, keptHeld };
+  }, [commit, symbol]);
+
+  const deleteWatchlist = useCallback(async (name: string) => {
+    try {
+      const next = deleteNamedWatchlist(watchlistsRef.current, name);
+      await AsyncStorage.setItem(WATCHLISTS_KEY, JSON.stringify(next));
+      watchlistsRef.current = next;
+      setSavedWatchlists(next);
+      if (activeWatchlistName?.toLowerCase() === name.trim().toLowerCase()) {
+        setActiveWatchlistName(null);
+      }
+      flightRecorder.record('interaction', 'watchlist_deleted', { name });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Could not delete watchlist.' };
+    }
+  }, [activeWatchlistName]);
+
+  const value = useMemo(() => ({
+    symbol, setSymbol, watchlist, holdings, ready,
+    presetWatchlists: PRESET_WATCHLISTS, savedWatchlists, activeWatchlistName,
+    isSaved, add, toggle, remove, move, saveHolding, clearHolding, importHoldings,
+    saveWatchlistAs, loadWatchlist, deleteWatchlist,
+  }),
+    [symbol, setSymbol, watchlist, holdings, ready, savedWatchlists, activeWatchlistName,
+      isSaved, add, toggle, remove, move, saveHolding, clearHolding, importHoldings,
+      saveWatchlistAs, loadWatchlist, deleteWatchlist]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
