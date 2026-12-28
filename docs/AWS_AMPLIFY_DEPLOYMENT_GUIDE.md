@@ -63,14 +63,19 @@ In addition to AWS Amplify Hosting, [`template.yaml`](../template.yaml) provisio
 
 ### Run the Exact Same Stack Locally (AWS Emulator — Zero LocalStack, Zero Docker)
 ```bash
-pnpm run build:web
-pnpm run aws:emulator
+./start-aws-emulator.sh
+# or: ./start-aws-emulator.sh --skip-build --port 8789 --env dev
+# or: pnpm run aws:emulator
 ```
 Starts [`aws/emulator.ts`](../aws/emulator.ts) on `http://127.0.0.1:8789`, routing every `/api/*` request through the exact [`aws/lambda.ts`](../aws/lambda.ts) HTTP API v2 handler (with a local DynamoDB-compatible `user_profiles` store) and serving `artifacts/levelscope/dist` with the exact CloudFront clean-URL rewrites and CSP headers from `template.yaml`.
 
-### Deploy to a Real AWS Account
+### Deploy to a Real AWS Account (Any Region)
 ```bash
-sam build
-sam deploy --guided --parameter-overrides Environment=prod BudgetAlertEmail=you@example.com
+# Preview exact commands without AWS credentials:
+./deploy-aws.sh --region us-east-1 --env prod --dry-run
+
+# Deploy stack, sync S3 assets with proper cache headers, invalidate CloudFront:
+./deploy-aws.sh --region us-east-1 --env prod --budget-email you@example.com
 ```
+[`deploy-aws.sh`](../deploy-aws.sh) validates `aws`, `sam`, and `pnpm`, runs `pnpm run test` and `pnpm run build:web`, deploys `template.yaml` with full resource + stack tags, uploads immutable static assets and short-cached HTML to the private S3 bucket, and invalidates CloudFront.
 - Point `EXPO_PUBLIC_API_URL` in Amplify to `ApiUrl` if mixing Amplify + Lambda, or use `WebsiteUrl` directly for the single-stack CloudFront deployment.
