@@ -52,9 +52,9 @@ export const PRESET_WATCHLISTS: readonly SavedWatchlist[] = [
   },
   {
     name: 'Buried',
-    tickers: ['MOH', 'LULU', 'SLM', 'BRKR'],
+    tickers: ['MOH', 'LULU', 'SLM', 'BRKR', 'PFE', 'HAL'],
     updatedAt: '2025-11-03',
-    description: 'Michael Burry / Scion Asset Management final SEC 13F (Q3 2025, filed Nov 3, 2025 before deregistering). BRKR proxies Bruker preferred shares.',
+    description: 'Final Scion Asset Management SEC 13F (Q3 2025, filed Nov 3, 2025 before deregistering): 4 longs (MOH, LULU, SLM, BRKR proxy for preferred) + 2 call-option positions (PFE, HAL). Also held put options on PLTR & NVDA (not listed).',
     builtIn: true,
   },
   {
@@ -72,6 +72,13 @@ export const PRESET_WATCHLISTS: readonly SavedWatchlist[] = [
     ],
     updatedAt: '2026-11-16',
     description: 'Top 20 equity holdings from Berkshire Hathaway Q3 2026 SEC Form 13F (filed Nov 16, 2026).',
+    builtIn: true,
+  },
+  {
+    name: 'Framer',
+    tickers: ['AAPL', 'MSFT', 'AMZN', 'GOOGL', 'META', 'NVDA', 'AVGO', 'LLY', 'CRWD', 'COST', 'ETN', 'BLK'],
+    updatedAt: '2026-12-27',
+    description: 'Notable Jim Cramer / CNBC Investing Club Charitable Trust holdings and recurring 2026 Mad Money endorsements (static Dec 2026 snapshot).',
     builtIn: true,
   },
 ];

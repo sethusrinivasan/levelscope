@@ -40,11 +40,11 @@ const existing = ps.restorePortfolio(existingRaw, null);
 assert.deepEqual([...existing.watchlist], ['PLTR', 'NVDA']);
 assert.equal(existing.holdings.PLTR.shares, 5);
 
-// 3. Built-in presets include S&P 500 Top 10, Buried, Potus, and Buffet
+// 3. Built-in presets include S&P 500 Top 10, Buried, Potus, Buffet, and Framer
 const presetNames = ps.PRESET_WATCHLISTS.map((p) => p.name);
-assert.deepEqual([...presetNames], ['S&P 500 Top 10', 'Buried', 'Potus', 'Buffet']);
+assert.deepEqual([...presetNames], ['S&P 500 Top 10', 'Buried', 'Potus', 'Buffet', 'Framer']);
 const buried = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Buried');
-assert.deepEqual([...buried.tickers], ['MOH', 'LULU', 'SLM', 'BRKR']);
+assert.deepEqual([...buried.tickers], ['MOH', 'LULU', 'SLM', 'BRKR', 'PFE', 'HAL']);
 assert(buried.description && buried.description.includes('13F'));
 const potus = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Potus');
 assert(potus.tickers.includes('DJT') && potus.tickers.includes('GOOGL') && potus.tickers.includes('AAPL'));
@@ -54,6 +54,10 @@ assert.equal(buffet.tickers.length, 20, 'Buffet preset must contain top 20 Berks
 assert.equal(buffet.tickers[0], 'AAPL');
 assert(buffet.tickers.includes('AXP') && buffet.tickers.includes('KO') && buffet.tickers.includes('DAL') && buffet.tickers.includes('NYT'));
 assert(buffet.description && buffet.description.includes('13F'));
+const framer = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Framer');
+assert.equal(framer.tickers.length, 12);
+assert(framer.tickers.includes('AAPL') && framer.tickers.includes('NVDA') && framer.tickers.includes('CRWD') && framer.tickers.includes('COST'));
+assert(framer.description && framer.description.includes('Cramer'));
 
 // 4. Custom named watchlists: save, update, restore, corrupt JSON resilience, delete
 let custom = ps.upsertNamedWatchlist([], '  My   Growth ', ['pltr', 'PLTR', 'nvda']);
@@ -90,7 +94,7 @@ assert.equal(afterDelete.length, 0);
 // 5. Loading a watchlist preserves held tickers (zero silent holding loss!)
 const applied = ps.applyWatchlist(existing, buried.tickers);
 assert.deepEqual([...applied.keptHeld], ['PLTR']);
-assert.deepEqual([...applied.state.watchlist], ['MOH', 'LULU', 'SLM', 'BRKR', 'PLTR']);
+assert.deepEqual([...applied.state.watchlist], ['MOH', 'LULU', 'SLM', 'BRKR', 'PFE', 'HAL', 'PLTR']);
 assert.equal(applied.state.holdings.PLTR.shares, 5);
 
 // 6. UI wiring check in watchlist.tsx
