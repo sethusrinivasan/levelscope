@@ -38,7 +38,7 @@ packages:
 
 catalog:
   '@tanstack/react-query': ^5.90.21
-  '@types/node': ^25.3.3
+  '@types/node': ^26.6.12
   tsx: ^4.21.0
   zod: ^4.6.6
 
