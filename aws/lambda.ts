@@ -21,6 +21,12 @@ import {
   onRequestPost as feedbackPost,
   onRequestOptions as feedbackOptions,
 } from "../functions/api/feedback";
+import {
+  onRequestGet as profileGet,
+  onRequestPut as profilePut,
+  onRequestDelete as profileDelete,
+  onRequestOptions as profileOptions,
+} from "../functions/api/profile";
 
 export interface LambdaHttpEventV2 {
   rawPath: string;
@@ -41,11 +47,73 @@ export interface LambdaHttpResultV2 {
   body: string;
 }
 
+export interface ProfileRow {
+  watchlist_json: string;
+  preferences_json: string;
+  updated_at: string;
+}
+
+export interface ProfileStore {
+  get(userId: string): Promise<ProfileRow | null>;
+  put(userId: string, row: ProfileRow): Promise<void>;
+  delete(userId: string): Promise<void>;
+}
+
+/**
+ * Wrap a DynamoDB / local-emulator ProfileStore with the minimal D1-like interface
+ * expected by functions/api/profile.ts so both Cloudflare and AWS share 100% of logic.
+ */
+function toD1Adapter(store: ProfileStore) {
+  return {
+    prepare(sql: string) {
+      let args: unknown[] = [];
+      const stmt = {
+        bind(...values: unknown[]) {
+          args = values;
+          return stmt;
+        },
+        async first<T = Record<string, unknown>>(): Promise<T | null> {
+          if (sql.includes("SELECT")) {
+            const row = await store.get(String(args[0] ?? ""));
+            return (row as unknown as T) ?? null;
+          }
+          return null;
+        },
+        async run(): Promise<{ success: boolean }> {
+          if (sql.includes("INSERT INTO user_profiles")) {
+            await store.put(String(args[0] ?? ""), {
+              watchlist_json: String(args[1] ?? "[]"),
+              preferences_json: String(args[2] ?? "{}"),
+              updated_at: String(args[3] ?? new Date().toISOString()),
+            });
+          } else if (sql.includes("DELETE FROM user_profiles")) {
+            await store.delete(String(args[0] ?? ""));
+          }
+          return { success: true };
+        },
+      };
+      return stmt;
+    },
+  };
+}
+
+export interface LambdaHandlerOptions {
+  profileStore?: ProfileStore;
+  env?: {
+    GITHUB_FEEDBACK_TOKEN?: string;
+    GITHUB_FEEDBACK_REPO?: string;
+    GOOGLE_CLIENT_ID?: string;
+  };
+}
+
 /**
  * Pure AWS Lambda HTTP API v2 adapter wrapping LevelScope's Web Standard handlers.
- * Runs directly on real AWS Lambda or plain Node 22 tests — no LocalStack or Docker required.
+ * Runs directly on real AWS Lambda (arm64 Node.js 22) or locally via aws/emulator.ts — zero LocalStack or Docker.
  */
-export async function handler(event: LambdaHttpEventV2): Promise<LambdaHttpResultV2> {
+export async function handler(
+  event: LambdaHttpEventV2,
+  options?: LambdaHandlerOptions,
+): Promise<LambdaHttpResultV2> {
   const method = (event.requestContext?.http?.method || "GET").toUpperCase();
   const pathname = event.rawPath || "/";
   const query = event.rawQueryString ? `?${event.rawQueryString}` : "";
@@ -65,8 +133,10 @@ export async function handler(event: LambdaHttpEventV2): Promise<LambdaHttpResul
 
   const request = new Request(url, { method, headers, body: rawBody });
   const env = {
-    GITHUB_FEEDBACK_TOKEN: process.env.GITHUB_FEEDBACK_TOKEN,
-    GITHUB_FEEDBACK_REPO: process.env.GITHUB_FEEDBACK_REPO,
+    GITHUB_FEEDBACK_TOKEN: options?.env?.GITHUB_FEEDBACK_TOKEN ?? process.env.GITHUB_FEEDBACK_TOKEN,
+    GITHUB_FEEDBACK_REPO: options?.env?.GITHUB_FEEDBACK_REPO ?? process.env.GITHUB_FEEDBACK_REPO,
+    GOOGLE_CLIENT_ID: options?.env?.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID,
+    USER_PROFILES_DB: options?.profileStore ? toD1Adapter(options.profileStore) : undefined,
   };
 
   let res: Response;
@@ -86,6 +156,17 @@ export async function handler(event: LambdaHttpEventV2): Promise<LambdaHttpResul
         : method === "POST"
           ? await feedbackPost({ request, env })
           : new Response(JSON.stringify({ error: "Method not allowed." }), { status: 405 });
+  } else if (pathname === "/api/profile") {
+    res =
+      method === "OPTIONS"
+        ? await profileOptions()
+        : method === "GET"
+          ? await profileGet({ request, env })
+          : method === "PUT"
+            ? await profilePut({ request, env })
+            : method === "DELETE"
+              ? await profileDelete({ request, env })
+              : new Response(JSON.stringify({ error: "Method not allowed." }), { status: 405 });
   } else {
     const match = /^\/api\/stocks\/([^/]+)\/(analysis|refresh|events)$/.exec(pathname);
     if (!match) {

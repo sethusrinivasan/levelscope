@@ -1,36 +1,194 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: LevelScope API (AWS Lambda HTTP API v2, zero-LocalStack standard SAM/CloudFormation template)
+Description: >-
+  LevelScope frugal full-stack serverless architecture: S3 + CloudFront (PriceClass_100, OAC)
+  + API Gateway HTTP API v2 + Lambda (arm64 Graviton2, Node.js 22) + DynamoDB (PAY_PER_REQUEST)
+  + 14-day CloudWatch log retention + optional $5/mo AWS Budget alert. Zero NAT gateways, zero RDS, zero idle cost.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: prod
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Deployment environment label used in resource names and cost-allocation tags.
+  Owner:
+    Type: String
+    Default: sethusrinivasan
+    Description: Resource owner tag value.
+  CostCenter:
+    Type: String
+    Default: levelscope-app
+    Description: Cost allocation tag value for AWS Billing & Cost Explorer.
+  GitHubFeedbackRepo:
+    Type: String
+    Default: sethusrinivasan/levelscope
+    Description: Target repository for consented feedback deduplication (requires GitHub token env/secret if enabled).
+  GoogleClientId:
+    Type: String
+    Default: ''
+    Description: Optional Google OAuth 2.0 Web Client ID for opt-in cloud profile sync. Leave empty to keep /api/profile fail-closed (503).
+  BudgetAlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email address for an automated $5/month AWS Budgets cost alert.
+
+Conditions:
+  HasBudgetAlert: !Not [!Equals [!Ref BudgetAlertEmail, '']]
 
 Globals:
   Function:
     Runtime: nodejs22.x
-    Timeout: 20
+    Architectures:
+      - arm64
+    Timeout: 15
     MemorySize: 256
+    Tags:
+      Project: LevelScope
+      Application: levelscope
+      Environment: !Ref Environment
+      ManagedBy: SAM-CloudFormation
+      Owner: !Ref Owner
+      CostCenter: !Ref CostCenter
 
 Resources:
+  # 1. DynamoDB (PAY_PER_REQUEST scales to $0 at idle; replaces Cloudflare D1 on AWS)
+  UserProfilesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'levelscope-user-profiles-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Project
+          Value: LevelScope
+        - Key: Application
+          Value: levelscope
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: SAM-CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: CostCenter
+          Value: !Ref CostCenter
+        - Key: Component
+          Value: database
+
+  # 2. HTTP API v2 (~71% cheaper than REST API; hard throttle caps runaway cost)
+  LevelScopeHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - GET
+          - HEAD
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Trace-Id
+        ExposeHeaders:
+          - X-Cache-Status
+          - cf-ray
+      Tags:
+        Project: LevelScope
+        Application: levelscope
+        Environment: !Ref Environment
+        ManagedBy: SAM-CloudFormation
+        Owner: !Ref Owner
+        CostCenter: !Ref CostCenter
+        Component: api-gateway
+
+  # 3. CloudWatch Logs capped at 14 days so old logs never accumulate storage charges
+  LevelScopeApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/levelscope-api-${Environment}'
+      RetentionInDays: 14
+      Tags:
+        - Key: Project
+          Value: LevelScope
+        - Key: Application
+          Value: levelscope
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: SAM-CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: CostCenter
+          Value: !Ref CostCenter
+        - Key: Component
+          Value: observability
+
+  # 4. Single consolidated Lambda (arm64 Graviton2 = ~20% cheaper than x86_64)
   LevelScopeApiFunction:
     Type: AWS::Serverless::Function
+    DependsOn: LevelScopeApiLogGroup
     Properties:
+      FunctionName: !Sub 'levelscope-api-${Environment}'
       CodeUri: .
       Handler: aws/lambda.handler
+      Description: Consolidated LevelScope API handler (healthz, stock analysis/refresh/events, feedback, optional profile sync)
       Environment:
         Variables:
-          GITHUB_FEEDBACK_REPO: sethusrinivasan/levelscope
+          ENVIRONMENT: !Ref Environment
+          GITHUB_FEEDBACK_REPO: !Ref GitHubFeedbackRepo
+          GOOGLE_CLIENT_ID: !Ref GoogleClientId
+          USER_PROFILES_TABLE: !Ref UserProfilesTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UserProfilesTable
+      Tags:
+        Project: LevelScope
+        Application: levelscope
+        Environment: !Ref Environment
+        ManagedBy: SAM-CloudFormation
+        Owner: !Ref Owner
+        CostCenter: !Ref CostCenter
+        Component: api-lambda
       Events:
         Healthz:
           Type: HttpApi
           Properties:
+            ApiId: !Ref LevelScopeHttpApi
             Path: /api/healthz
             Method: ANY
         Feedback:
           Type: HttpApi
           Properties:
+            ApiId: !Ref LevelScopeHttpApi
             Path: /api/feedback
+            Method: ANY
+        Profile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref LevelScopeHttpApi
+            Path: /api/profile
             Method: ANY
         StockRoutes:
           Type: HttpApi
           Properties:
+            ApiId: !Ref LevelScopeHttpApi
             Path: /api/stocks/{symbol}/{action}
             Method: ANY
     Metadata:
@@ -43,7 +201,205 @@ Resources:
         EntryPoints:
           - aws/lambda.ts
 
+  # 5. Private S3 bucket for static Expo web export (OAC only, encrypted, zero public access)
+  WebsiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'levelscope-web-${Environment}-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Project
+          Value: LevelScope
+        - Key: Application
+          Value: levelscope
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: SAM-CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: CostCenter
+          Value: !Ref CostCenter
+        - Key: Component
+          Value: static-web
+
+  WebsiteOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'levelscope-oac-${Environment}'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebsiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebsiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontOacReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${WebsiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${WebCdn}'
+
+  # 6. Free-tier CloudFront Function for clean Expo Router URLs (/watchlist -> /watchlist.html)
+  UrlRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub 'levelscope-url-rewrite-${Environment}'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Rewrite extensionless static routes to .html for Expo Router exports
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.startsWith('/api/')) return request;
+          if (uri === '/' || uri === '') {
+            request.uri = '/index.html';
+          } else if (uri.endsWith('/')) {
+            request.uri = uri + 'index.html';
+          } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
+            request.uri = uri + '.html';
+          }
+          return request;
+        }
+
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub 'levelscope-sec-headers-${Environment}'
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; frame-src https://accounts.google.com; connect-src 'self' https://levelscope.pages.dev https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://accounts.google.com; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+            Override: true
+
+  # 7. CloudFront CDN (PriceClass_100 = cheapest NA/EU edge tier)
+  WebCdn:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: S3StaticOrigin
+            DomainName: !GetAtt WebsiteBucket.RegionalDomainName
+            OriginAccessControlId: !Ref WebsiteOac
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+          - Id: HttpApiOrigin
+            DomainName: !Sub '${LevelScopeHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+            CustomOriginConfig:
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+        DefaultCacheBehavior:
+          TargetOriginId: S3StaticOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt UrlRewriteFunction.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: HttpApiOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD, OPTIONS]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+        CustomErrorResponses:
+          - ErrorCode: 404
+            ResponseCode: 404
+            ResponsePagePath: /404.html
+      Tags:
+        - Key: Project
+          Value: LevelScope
+        - Key: Application
+          Value: levelscope
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: SAM-CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: CostCenter
+          Value: !Ref CostCenter
+        - Key: Component
+          Value: cdn
+
+  # 8. Optional $5/mo AWS Budget guardrail
+  MonthlyCostBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetAlert
+    Properties:
+      Budget:
+        BudgetName: !Sub 'levelscope-monthly-budget-${Environment}'
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 5
+          Unit: USD
+        CostFilters:
+          TagKeyValue:
+            - !Sub 'user:Project$LevelScope'
+            - !Sub 'user:Environment$${Environment}'
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+
 Outputs:
+  WebsiteUrl:
+    Description: Frugal CloudFront CDN URL serving both static Expo web UI and /api/*
+    Value: !Sub 'https://${WebCdn.DomainName}'
   ApiUrl:
-    Description: AWS HTTP API endpoint URL (set as EXPO_PUBLIC_API_URL in AWS Amplify if hosting API on AWS)
-    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+    Description: Direct AWS HTTP API v2 endpoint URL
+    Value: !Sub 'https://${LevelScopeHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  BucketName:
+    Description: Private S3 bucket holding static web artifacts
+    Value: !Ref WebsiteBucket
+  ProfilesTableName:
+    Description: DynamoDB PAY_PER_REQUEST table for optional Google-auth profile sync
+    Value: !Ref UserProfilesTable
+  DistributionId:
+    Description: CloudFront Distribution ID for cache invalidation
+    Value: !Ref WebCdn
+  TagsSummary:
+    Description: Standard cost-allocation & governance tags applied to all taggable resources
+    Value: !Sub 'Project=LevelScope,Application=levelscope,Environment=${Environment},ManagedBy=SAM-CloudFormation,Owner=${Owner},CostCenter=${CostCenter}'

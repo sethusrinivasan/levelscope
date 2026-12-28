@@ -6,6 +6,7 @@
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "start": "./start-local.sh",
     "dev:local": "./start-local.sh",
+    "aws:emulator": "pnpm --filter @workspace/scripts exec tsx ../aws/emulator.ts",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "build:web": "pnpm --filter @workspace/levelscope run build:web",
     "build:android": "pnpm --filter @workspace/levelscope run build:android",

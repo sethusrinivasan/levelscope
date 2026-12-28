@@ -39,10 +39,38 @@ In **Amplify Console → App settings → Rewrites and redirects**, add clean-ro
 
 ---
 
-## 4. Direct AWS Lambda / API Gateway Backend (No LocalStack Required)
+## 4. Frugal Full-Stack AWS Deployment (`template.yaml` + Zero-LocalStack AWS Emulator)
 
-The repository includes a thin, zero-LocalStack AWS Lambda HTTP API v2 adapter and standard SAM/CloudFormation template:
-- [`aws/lambda.ts`](../aws/lambda.ts) — Reuses `functions/api/*` and `lib/stock-core/*` directly for `GET/HEAD /api/healthz`, `GET/HEAD /api/stocks/:symbol/analysis`, `POST /api/stocks/:symbol/refresh`, `GET/HEAD /api/stocks/:symbol/events`, and `POST /api/feedback`.
-- [`template.yaml`](../template.yaml) — Standard AWS Serverless template (`nodejs22.x`, esbuild bundling) for deploying directly to AWS Lambda + HTTP API.
-- Tested directly in plain Node.js 22 by `artifacts/levelscope/scripts/test-local-server.cjs` with no Docker or LocalStack dependency.
-- Point `EXPO_PUBLIC_API_URL` in Amplify to the stack's `ApiUrl` output if you want both frontend and API hosted on AWS.
+In addition to AWS Amplify Hosting, [`template.yaml`](../template.yaml) provisions the complete LevelScope stack using the most cost-effective serverless AWS services (pay-per-request, zero NAT gateways, zero RDS, **~$0/month under AWS Free Tier**):
+
+| Layer | AWS Service | Why Frugal |
+|---|---|---|
+| Static Web | S3 (private, encrypted) + CloudFront (`PriceClass_100` + OAC + `UrlRewriteFunction`) | NA/EU cheapest edge tier; 1 TB/mo & 10M req/mo Free Tier |
+| API Gateway | HTTP API v2 (`ThrottlingRateLimit: 25`, `Burst: 50`) | ~71% cheaper than REST API (`$1.00/M` vs `$3.50/M`); protects against runaway cost |
+| Compute | Single Lambda (`arm64` Graviton2, `nodejs22.x`, `256 MB`, `15s`) | ~20% cheaper than x86_64; reuses `functions/api/*` directly |
+| Profile DB | DynamoDB (`PAY_PER_REQUEST`, SSE enabled) | Scales to **$0/mo at idle**; stores optional Google-auth watchlists/preferences |
+| Logs | CloudWatch Log Group (`RetentionInDays: 14`) | Caps log storage growth automatically |
+| Cost Guard | Optional `AWS::Budgets::Budget` (`$5/mo`, 80% email alert) | Activated automatically when `BudgetAlertEmail` is supplied |
+
+### Required Resource Tags (Applied to Every Taggable Resource)
+- `Project=LevelScope`
+- `Application=levelscope`
+- `Environment=<dev|staging|prod>`
+- `ManagedBy=SAM-CloudFormation`
+- `Owner=<sethusrinivasan>`
+- `CostCenter=<levelscope-app>`
+- `Component=<static-web|cdn|api-gateway|api-lambda|database|observability>`
+
+### Run the Exact Same Stack Locally (AWS Emulator — Zero LocalStack, Zero Docker)
+```bash
+pnpm run build:web
+pnpm run aws:emulator
+```
+Starts [`aws/emulator.ts`](../aws/emulator.ts) on `http://127.0.0.1:8789`, routing every `/api/*` request through the exact [`aws/lambda.ts`](../aws/lambda.ts) HTTP API v2 handler (with a local DynamoDB-compatible `user_profiles` store) and serving `artifacts/levelscope/dist` with the exact CloudFront clean-URL rewrites and CSP headers from `template.yaml`.
+
+### Deploy to a Real AWS Account
+```bash
+sam build
+sam deploy --guided --parameter-overrides Environment=prod BudgetAlertEmail=you@example.com
+```
+- Point `EXPO_PUBLIC_API_URL` in Amplify to `ApiUrl` if mixing Amplify + Lambda, or use `WebsiteUrl` directly for the single-stack CloudFront deployment.

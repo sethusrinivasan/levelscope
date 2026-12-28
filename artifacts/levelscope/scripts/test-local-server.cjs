@@ -145,6 +145,28 @@ async function testAwsLambdaAdapter() {
     });
     assert.equal(fbOk.statusCode, 200);
     assert.equal(JSON.parse(fbOk.body).mode, 'analyzed_only');
+
+    // /api/profile fails closed (503) when unconfigured & handles OPTIONS (204)
+    const profOpt = await handler({ rawPath: '/api/profile', requestContext: { http: { method: 'OPTIONS' } } });
+    assert.equal(profOpt.statusCode, 204);
+    const profUncfg = await handler({ rawPath: '/api/profile', requestContext: { http: { method: 'GET' } } });
+    assert.equal(profUncfg.statusCode, 503);
+
+    // Local AWS emulator (zero LocalStack / zero Docker) wraps exact same Lambda HTTP API v2 handler
+    const { createAwsEmulatorServer, createLocalDynamoProfileStore } = await import('./aws/emulator.ts');
+    const emu = createAwsEmulatorServer({ profileStore: createLocalDynamoProfileStore(), environment: 'test' });
+    await new Promise((resolve) => emu.listen(0, '127.0.0.1', resolve));
+    const addr = emu.address();
+    try {
+      const emuHz = await fetch('http://127.0.0.1:' + addr.port + '/api/healthz');
+      assert.equal(emuHz.status, 200);
+      assert(emuHz.headers.get('x-aws-emulator')?.includes('http-api-v2+lambda-arm64+dynamodb'));
+      assert.deepEqual(await emuHz.json(), { status: 'ok' });
+      const emuProf = await fetch('http://127.0.0.1:' + addr.port + '/api/profile');
+      assert.equal(emuProf.status, 503);
+    } finally {
+      await new Promise((resolve) => emu.close(resolve));
+    }
   `;
   const res = spawn(process.execPath, ['--import', TSX_LOADER, '--input-type=module', '-e', script], {
     cwd: REPO_ROOT,
@@ -152,6 +174,31 @@ async function testAwsLambdaAdapter() {
   });
   const code = await new Promise((r) => res.once('exit', r));
   assert.equal(code, 0, 'AWS Lambda adapter test failed');
+
+  // Verify frugal template.yaml services, required resource tags, and zero LocalStack dependency
+  const tpl = fs.readFileSync(path.join(REPO_ROOT, 'template.yaml'), 'utf8');
+  for (const req of [
+    'arm64',
+    'nodejs22.x',
+    'PAY_PER_REQUEST',
+    'PriceClass_100',
+    'RetentionInDays: 14',
+    'ThrottlingRateLimit:',
+    'OriginAccessControl',
+    'ResponseHeadersPolicy',
+    'AWS::Budgets::Budget',
+    'Project: LevelScope',
+    'Key: Project',
+    'Key: Environment',
+    'Key: ManagedBy',
+    'Key: Owner',
+    'Key: CostCenter',
+  ]) {
+    assert(tpl.includes(req), `template.yaml missing frugal/tag requirement: ${req}`);
+  }
+  assert(!/localstack/i.test(tpl), 'template.yaml must not rely on LocalStack');
+  const emuSrc = fs.readFileSync(path.join(REPO_ROOT, 'aws/emulator.ts'), 'utf8');
+  assert(!/localstack/i.test(emuSrc.replace(/zero LocalStack/gi, '')), 'aws/emulator.ts must not rely on LocalStack');
 }
 
 (async () => {
