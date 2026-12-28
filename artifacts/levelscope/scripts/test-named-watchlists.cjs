@@ -40,9 +40,9 @@ const existing = ps.restorePortfolio(existingRaw, null);
 assert.deepEqual([...existing.watchlist], ['PLTR', 'NVDA']);
 assert.equal(existing.holdings.PLTR.shares, 5);
 
-// 3. Built-in presets include S&P 500 Top 10, Buried, Potus, Buffet, and Framer
+// 3. Built-in presets include S&P 500 Top 10, Buried, Potus, Buffet, Framer, BigBrain, ZeroGravity, and Bill
 const presetNames = ps.PRESET_WATCHLISTS.map((p) => p.name);
-assert.deepEqual([...presetNames], ['S&P 500 Top 10', 'Buried', 'Potus', 'Buffet', 'Framer']);
+assert.deepEqual([...presetNames], ['S&P 500 Top 10', 'Buried', 'Potus', 'Buffet', 'Framer', 'BigBrain', 'ZeroGravity', 'Bill']);
 const buried = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Buried');
 assert.deepEqual([...buried.tickers], ['MOH', 'LULU', 'SLM', 'BRKR', 'PFE', 'HAL']);
 assert(buried.description && buried.description.includes('13F'));
@@ -58,6 +58,15 @@ const framer = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Framer');
 assert.equal(framer.tickers.length, 12);
 assert(framer.tickers.includes('AAPL') && framer.tickers.includes('NVDA') && framer.tickers.includes('CRWD') && framer.tickers.includes('COST'));
 assert(framer.description && framer.description.includes('Cramer'));
+const bigBrain = ps.PRESET_WATCHLISTS.find((p) => p.name === 'BigBrain');
+assert.deepEqual([...bigBrain.tickers], ['NVDA', 'SPCX', 'INTC', 'CRWV', 'COHR', 'SNPS', 'NOK', 'NBIS']);
+assert(bigBrain.description && bigBrain.description.includes('Jensen Huang') && bigBrain.description.includes('13F'));
+const zeroGravity = ps.PRESET_WATCHLISTS.find((p) => p.name === 'ZeroGravity');
+assert.deepEqual([...zeroGravity.tickers], ['TSLA', 'SPCX']);
+assert(zeroGravity.description && zeroGravity.description.includes('Elon Musk'));
+const bill = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Bill');
+assert.deepEqual([...bill.tickers], ['BRK-B', 'CNI', 'CAT', 'WM', 'DE', 'ECL', 'WMT', 'FDX', 'KOF', 'WCN', 'DLTR']);
+assert(bill.description && bill.description.includes('Gates') && bill.description.includes('13F'));
 
 // 4. Custom named watchlists: save, update, restore, corrupt JSON resilience, delete
 let custom = ps.upsertNamedWatchlist([], '  My   Growth ', ['pltr', 'PLTR', 'nvda']);

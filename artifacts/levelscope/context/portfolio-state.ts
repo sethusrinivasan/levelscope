@@ -81,6 +81,27 @@ export const PRESET_WATCHLISTS: readonly SavedWatchlist[] = [
     description: 'Notable Jim Cramer / CNBC Investing Club Charitable Trust holdings and recurring 2026 Mad Money endorsements (static Dec 2026 snapshot).',
     builtIn: true,
   },
+  {
+    name: 'BigBrain',
+    tickers: ['NVDA', 'SPCX', 'INTC', 'CRWV', 'COHR', 'SNPS', 'NOK', 'NBIS'],
+    updatedAt: '2026-11-16',
+    description: 'Jensen Huang personal insider holding (NVDA, 2026 proxy/Form 4) plus NVIDIA Corp. Q3 2026 SEC Form 13F equity stakes (filed Nov 16, 2026; private holdings omitted).',
+    builtIn: true,
+  },
+  {
+    name: 'ZeroGravity',
+    tickers: ['TSLA', 'SPCX'],
+    updatedAt: '2026-12-27',
+    description: 'Elon Musk SEC-disclosed public holdings: TSLA (~19.9% per 13G/A) and SPCX (SpaceX, ~48.4% Class A; xAI/X merged into SpaceX). Private firms (Neuralink, Boring Co.) have no ticker.',
+    builtIn: true,
+  },
+  {
+    name: 'Bill',
+    tickers: ['BRK-B', 'CNI', 'CAT', 'WM', 'DE', 'ECL', 'WMT', 'FDX', 'KOF', 'WCN', 'DLTR'],
+    updatedAt: '2026-11-16',
+    description: 'Bill & Melinda Gates Foundation Trust top 10 Q3 2026 SEC Form 13F holdings (~94% of portfolio) plus new Q3 position DLTR.',
+    builtIn: true,
+  },
 ];
 
 export const emptyPortfolio = (): PortfolioState => ({ version: 1, watchlist: [], holdings: {} });
