@@ -141,7 +141,15 @@ export function createAwsEmulatorServer(options?: {
     }
     const ext = path.extname(staticFile).toLowerCase();
     const contentType = MIME_TYPES[ext] || "application/octet-stream";
-    const data = await fs.readFile(staticFile);
+    let data = await fs.readFile(staticFile);
+    if (ext === ".html") {
+      const html = data.toString("utf8");
+      const meta = `<meta name="levelscope-runtime" content="Local AWS Emulator" />`;
+      const injected = html.includes("</head>")
+        ? html.replace("</head>", `${meta}</head>`)
+        : `${meta}${html}`;
+      data = Buffer.from(injected, "utf8");
+    }
     res.writeHead(200, {
       "Content-Type": contentType,
       ...SECURITY_HEADERS,

@@ -162,7 +162,7 @@ if [[ "$DRY_RUN" == "1" ]]; then
   echo ""
   echo "[dry-run] Would run:"
   [[ "$SKIP_TESTS" != "1" ]] && echo "  pnpm run test"
-  [[ "$SKIP_BUILD" != "1" ]] && echo "  pnpm run build:web"
+  [[ "$SKIP_BUILD" != "1" ]] && echo "  EXPO_PUBLIC_DEPLOY_TARGET=aws EXPO_PUBLIC_AWS_REGION=${AWS_REGION_ARG} pnpm run build:web"
   echo "  sam build --template-file template.yaml"
   echo "  sam deploy --stack-name ${STACK_NAME} --region ${AWS_REGION_ARG} --capabilities CAPABILITY_IAM --resolve-s3 --no-confirm-changeset --tags ${STACK_TAGS[*]} --parameter-overrides ${PARAM_OVERRIDES[*]}$([[ "$GUIDED" == "1" ]] && echo " --guided")"
   echo "  aws s3 sync artifacts/levelscope/dist s3://<BucketName> --delete --region ${AWS_REGION_ARG}"
@@ -188,7 +188,9 @@ fi
 if [[ "$SKIP_BUILD" != "1" ]]; then
   export EXPO_PUBLIC_BUILD_NUMBER="${EXPO_PUBLIC_BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
   export EXPO_PUBLIC_BUILD_TIMESTAMP="${EXPO_PUBLIC_BUILD_TIMESTAMP:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
-  echo "Building Expo web export (Build #${EXPO_PUBLIC_BUILD_NUMBER} @ ${EXPO_PUBLIC_BUILD_TIMESTAMP})..."
+  export EXPO_PUBLIC_DEPLOY_TARGET="aws"
+  export EXPO_PUBLIC_AWS_REGION="$AWS_REGION_ARG"
+  echo "Building Expo web export (Build #${EXPO_PUBLIC_BUILD_NUMBER} @ ${EXPO_PUBLIC_BUILD_TIMESTAMP}, AWS ${AWS_REGION_ARG})..."
   pnpm run build:web
 fi
 

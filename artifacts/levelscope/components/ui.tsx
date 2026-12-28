@@ -106,8 +106,53 @@ const FOOTER_BUILD_TIMESTAMP = (() => {
   return new Date(parsed).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 })();
 
+export function resolveRuntimeLabel(): string {
+  // 1. Explicit runtime meta tag injected by aws/emulator.ts
+  if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+    const meta = document.querySelector('meta[name="levelscope-runtime"]');
+    const content = meta?.getAttribute?.('content')?.trim();
+    if (content) return content;
+  }
+
+  // 2. Explicit build-time deployment target & region (set by deploy-aws.sh / CI)
+  const target = (
+    (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_DEPLOY_TARGET) ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  const awsRegion = (
+    (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_AWS_REGION) ||
+    ''
+  ).trim();
+
+  if (target === 'aws-emulator') return 'Local AWS Emulator';
+  if (target === 'aws') return awsRegion ? `AWS (${awsRegion})` : 'AWS';
+  if (target === 'cloudflare') return 'Cloudflare Pages';
+  if (target === 'local') return 'Local';
+
+  // 3. Browser hostname auto-detection
+  if (typeof window !== 'undefined' && typeof window.location?.hostname === 'string') {
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
+      return 'Local';
+    }
+    if (host.endsWith('.pages.dev')) return 'Cloudflare Pages';
+    if (host.endsWith('.cloudfront.net') || host.endsWith('.amazonaws.com')) {
+      return awsRegion ? `AWS (${awsRegion})` : 'AWS';
+    }
+    if (host.endsWith('.amplifyapp.com')) {
+      return awsRegion ? `AWS Amplify (${awsRegion})` : 'AWS Amplify';
+    }
+    if (host.endsWith('.github.io')) return 'GitHub Pages (API: Cloudflare)';
+  }
+
+  return 'Cloudflare Pages';
+}
+
 export function Disclaimer() {
   const c = useColors();
+  const runtimeLabel = resolveRuntimeLabel();
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 14, gap: 6 }}>
       <Text style={{ fontFamily: F.r, fontSize: 12, lineHeight: 18, color: c.mutedForeground }}>
@@ -115,7 +160,7 @@ export function Disclaimer() {
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <Text testID="footer-build-info" style={{ fontFamily: F.m, fontSize: 10.5, color: c.mutedForeground }}>
-          LevelScope v{FOOTER_BUILD_VERSION} · Build #{FOOTER_BUILD_NUMBER} · Deployed {FOOTER_BUILD_TIMESTAMP}
+          LevelScope v{FOOTER_BUILD_VERSION} · Build #{FOOTER_BUILD_NUMBER} · Deployed {FOOTER_BUILD_TIMESTAMP} · {runtimeLabel}
         </Text>
         <Link
           testID="footer-feedback-link"

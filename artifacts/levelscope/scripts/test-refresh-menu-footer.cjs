@@ -88,9 +88,55 @@ async function testFooterBuildInfo() {
   assert(rendered.includes('v1.0.0'), 'Footer must display version');
   assert(rendered.includes('#42'), 'Footer must display build number');
   assert(rendered.includes('Deployed 2026-12-03 22:00:00 UTC'), 'Footer must display deployed timestamp');
+  assert(rendered.includes('Cloudflare Pages'), 'Footer must display runtime environment label');
   const feedbackLink = flatten(tree).find((n) => n.props?.testID === 'footer-feedback-link');
   assert(feedbackLink, 'Footer must include feedback link');
   assert.equal(feedbackLink.props.href, '/feedback', 'Feedback link must route to /feedback');
+
+  // Verify all 4 runtime environment labels: Local, Local AWS Emulator, Cloudflare Pages, AWS (<region>)
+  const makeUi = (env, globals = {}) =>
+    load(
+      'components/ui.tsx',
+      {
+        react,
+        'expo-router': { Link: 'link' },
+        'react-native': {
+          Animated: { View: 'animated-view', Value: class {} },
+          Platform: { OS: 'web' },
+          Pressable: 'pressable',
+          StyleSheet: { hairlineWidth: 1 },
+          Text: 'text',
+          View: 'view',
+        },
+        '@expo/vector-icons': { Feather: 'icon' },
+        'expo-haptics': { selectionAsync: async () => {} },
+        '@/hooks/useColors': { useColors: () => ({ border: '#ccc', mutedForeground: '#666', primary: '#1f4e5a' }) },
+      },
+      { process: { env }, ...globals },
+    );
+
+  assert.equal(
+    makeUi({}, { window: { location: { hostname: '127.0.0.1' } } }).resolveRuntimeLabel(),
+    'Local',
+  );
+  assert.equal(
+    makeUi(
+      {},
+      {
+        window: { location: { hostname: '127.0.0.1' } },
+        document: { querySelector: () => ({ getAttribute: () => 'Local AWS Emulator' }) },
+      },
+    ).resolveRuntimeLabel(),
+    'Local AWS Emulator',
+  );
+  assert.equal(
+    makeUi({}, { window: { location: { hostname: 'levelscope.pages.dev' } } }).resolveRuntimeLabel(),
+    'Cloudflare Pages',
+  );
+  assert.equal(
+    makeUi({ EXPO_PUBLIC_DEPLOY_TARGET: 'aws', EXPO_PUBLIC_AWS_REGION: 'us-west-2' }).resolveRuntimeLabel(),
+    'AWS (us-west-2)',
+  );
 }
 
 async function testIncrementalRefreshClientAndBackend() {
