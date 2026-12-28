@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 
@@ -83,11 +84,14 @@ async function testLocalServer() {
     assert.equal(fbJson.mode, 'analyzed_only');
     assert(!fbJson.classification.issueBody.includes('test@example.com'));
 
-    // Static routes (when built dist exists)
-    const idx = await fetch(`${BASE}/`);
-    assert.equal(idx.status, 200);
-    const fbPage = await fetch(`${BASE}/feedback`);
-    assert.equal(fbPage.status, 200);
+    // Static routes (verified when dist/ has been built; CI runs tests before build:web)
+    const hasDist = fs.existsSync(path.join(REPO_ROOT, 'artifacts/levelscope/dist/index.html'));
+    if (hasDist) {
+      const idx = await fetch(`${BASE}/`);
+      assert.equal(idx.status, 200);
+      const fbPage = await fetch(`${BASE}/feedback`);
+      assert.equal(fbPage.status, 200);
+    }
   } finally {
     child.kill();
     await new Promise((r) => child.once('exit', r));
