@@ -8,6 +8,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
 import { RefreshProvider } from '@/context/RefreshContext';
 import { OrderBookProvider } from '@/context/OrderBookContext';
+import { GoogleAuthProvider } from '@/context/GoogleAuthContext';
 import { FlightRecorderProvider } from '@/context/FlightRecorderContext';
 import { AnalysisCache, ANALYSIS_CACHE_OPTIONS } from '@/context/AnalysisCache';
 import { LaunchDisclaimer } from '@/components/LaunchDisclaimer';
@@ -87,6 +88,7 @@ export default function RootLayout() {
           <AnalysisCache>
           <AppProvider>
             <RefreshProvider>
+              <GoogleAuthProvider>
               <OrderBookProvider>
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
@@ -94,6 +96,7 @@ export default function RootLayout() {
                   </KeyboardProvider>
                 </GestureHandlerRootView>
               </OrderBookProvider>
+              </GoogleAuthProvider>
             </RefreshProvider>
           </AppProvider>
           </AnalysisCache>

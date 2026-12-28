@@ -11,6 +11,7 @@ import { Card, Disclaimer, ErrorPanel, Eyebrow, F, FadeIn, Pulse, Segmented, fmt
 import { ChartLegend, LevelChart, RANGES, Range } from '@/components/LevelChart';
 import { DebugRefreshPanel } from '@/components/DebugRefreshPanel';
 import { HeaderMenuBar } from '@/components/HeaderMenuBar';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { PortfolioSummary } from '@/components/PortfolioSummary';
 import { FutureEventsCard } from '@/components/FutureEventsCard';
 import { PriceLadder } from '@/components/PriceLadder';
@@ -114,6 +115,7 @@ export default function AnalyzeScreen() {
           }
         />
 
+        <GoogleSignInButton />
         {refreshError && <Text accessibilityRole="alert" style={{ fontFamily: F.r, fontSize: 12, color: c.resistance }}>{refreshError}</Text>}
         <DebugRefreshPanel />
 

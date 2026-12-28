@@ -181,7 +181,18 @@ async function run() {
   assert.equal(delRes.status, 200);
   assert.equal(db.rows.has('google-sub-alice'), false);
 
-  console.log('PASS: Google ID token RS256 verification (valid, bad aud, expired, unverified, tampered) and /api/profile D1 CRUD + row isolation + 503 fail-closed.');
+  // Verify first-page UI wiring & security invariants
+  const indexSrc = fs.readFileSync(path.resolve(__dirname, '../app/(tabs)/index.tsx'), 'utf8');
+  assert(indexSrc.includes('<GoogleSignInButton />'), 'First page (Analyze) must render GoogleSignInButton');
+  const rootLayoutSrc = fs.readFileSync(path.resolve(__dirname, '../app/_layout.tsx'), 'utf8');
+  assert(rootLayoutSrc.indexOf('<GoogleAuthProvider>') > rootLayoutSrc.indexOf('<LaunchDisclaimer>'), 'GoogleAuthProvider must stay gated inside LaunchDisclaimer');
+  const authCtxSrc = fs.readFileSync(path.resolve(__dirname, '../context/GoogleAuthContext.tsx'), 'utf8');
+  const authCtxCode = authCtxSrc.replace(/\/\/.*$/gm, '');
+  assert(!authCtxCode.includes('AsyncStorage') && !authCtxCode.includes('localStorage'), 'Google ID tokens must stay strictly in memory, never persisted');
+  const headersSrc = fs.readFileSync(path.resolve(__dirname, '../public/_headers'), 'utf8');
+  assert(headersSrc.includes('https://accounts.google.com/gsi/client'), 'CSP must allow Google Identity Services script');
+
+  console.log('PASS: Google ID token RS256 verification (valid, bad aud, expired, unverified, tampered), /api/profile D1 CRUD + row isolation + 503 fail-closed, first-page Sign-In button wiring, in-memory token invariant, and CSP.');
 }
 
 run().catch((err) => {
