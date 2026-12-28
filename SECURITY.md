@@ -19,5 +19,5 @@ We will acknowledge receipt within 48 hours and coordinate a coordinated disclos
 ## Privacy & Data Design
 
 - **Local Storage**: All watchlists, tickers, holding quantities, and average costs are stored exclusively on the user's device (`AsyncStorage` on Android, `localStorage` on web).
-- **Zero Telemetry**: No third-party trackers, analytics, or behavioral cookies are embedded.
+- **Consent-Based Diagnostics**: Diagnostic logs are recorded locally (redacted) and are only shared when a user explicitly opts in via the Feedback screen. No third-party advertising trackers are embedded.
 - **Yahoo Finance Endpoint**: Unadjusted OHLC data is requested server-side via public chart endpoints and never includes user-identifiable data.

@@ -1,6 +1,6 @@
 # Consent-Based Local Flight Recorder & Feedback Architecture
 
-LevelScope is privacy-first and **zero-telemetry by default**: no analytics scripts, no tracking cookies, no remote database, and **no automatic uploads**. This document describes how diagnostic interactions are captured locally right from boot, what is strictly redacted, how screenshots are attached safely, and how to connect an optional central Cloudflare collector later when a user explicitly consents to share.
+LevelScope is local-first and **user-consent-based**: diagnostic logs stay on the device with **no automatic uploads**, and are only shared when a user explicitly opts in. This document describes how diagnostic interactions are captured locally right from boot, what is strictly redacted, how screenshots are attached safely, and how the optional central Cloudflare collector handles user-consented reports.
 
 ---
 

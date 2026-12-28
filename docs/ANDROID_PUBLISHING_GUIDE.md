@@ -38,7 +38,7 @@ Google Play mandates **Android App Bundle (.aab)** format for all new app releas
    - App or game: **App**
    - Free or paid: **Free**
 2. **App Content Declarations**:
-   - **Privacy Policy**: Provide URL to your privacy policy (e.g. `https://levelscope.pages.dev` or your privacy page). LevelScope stores all holdings and watchlists locally on the device; no personal data or telemetry is collected.
+   - **Privacy Policy**: Provide URL to your privacy policy (e.g. `https://levelscope.pages.dev` or your privacy page). LevelScope stores holdings and watchlists locally on the device by default; diagnostic logs are only shared when a user explicitly consents via the Feedback screen.
    - **Financial Features**: Select "Stock market / technical analysis educational tool". State that LevelScope calculates technical support and resistance levels from Yahoo Finance public daily data and is not an investment advisor or brokerage.
    - **Data Safety**:
      - Data collected: None.

@@ -4,15 +4,17 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-sethusrinivasan.github.io%2Flevelscope-181717?logo=github&logoColor=white)](https://sethusrinivasan.github.io/levelscope/)
 [![CI](https://github.com/sethusrinivasan/levelscope/actions/workflows/ci.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/ci.yml)
 [![Security](https://github.com/sethusrinivasan/levelscope/actions/workflows/security.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/security.yml)
+[![CodeQL](https://github.com/sethusrinivasan/levelscope/actions/workflows/codeql.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/codeql.yml)
 [![Android Build](https://github.com/sethusrinivasan/levelscope/actions/workflows/android-build.yml/badge.svg)](https://github.com/sethusrinivasan/levelscope/actions/workflows/android-build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9%20%2F%206.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Expo](https://img.shields.io/badge/Expo-React%20Native-000020?logo=expo&logoColor=white)](https://expo.dev/)
-[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10B981)](#privacy--ethics)
+[![Privacy](https://img.shields.io/badge/Diagnostics-User%20Consent%20Based-10B981)](#privacy--ethics)
 
-**LevelScope** is an independent, privacy-first technical analysis and portfolio tracking application built for Android and the Web. It calculates transparent support and resistance price ladders, dynamic confluence zones, and multi-session candlestick patterns using public daily market data.
+**LevelScope** is an independent, privacy-conscious technical analysis and portfolio tracking application built for Android and the Web. It calculates transparent support and resistance price ladders, dynamic confluence zones, and multi-session candlestick patterns using public daily market data and official SEC EDGAR filings.
 
-Built on the principle of verifiable math and personal privacy: **zero accounts, zero ads, zero tracking, and zero remote databases**.
+Built on verifiable math and local-first privacy: **no required accounts, no ads, and user-consent-based diagnostics**.
 
 ---
 
@@ -43,8 +45,8 @@ Built on the principle of verifiable math and personal privacy: **zero accounts,
 ## Privacy & Ethics
 
 LevelScope was built to respect users:
-- **No accounts or logins**: All portfolio data and watchlists are stored entirely in local device storage (`AsyncStorage` / `localStorage`).
-- **Zero telemetry & zero analytics**: No third-party tracking scripts, trackers, or cookies.
+- **Local-first storage & optional sign-in**: All holdings, tax lots, and watchlists are stored in local device storage (`AsyncStorage` / `localStorage`) with no required account. Optional Google Sign-In lets users sync watchlists and preferences via Cloudflare D1 when configured.
+- **Consent-based diagnostics**: Diagnostic and interaction logs stay local on the device (redacted) and are only uploaded or shared when a user explicitly consents via the Feedback screen. No third-party ad trackers are embedded.
 - **Transparent methodology**: Every calculation is deterministic, open source, and documented.
 
 ---
@@ -53,7 +55,7 @@ LevelScope was built to respect users:
 
 LevelScope is a privacy-first technical analysis application available on modern web browsers and Android devices. When a user requests a stock ticker, the lightweight edge backend queries public daily market bars from Yahoo Finance. A deterministic calculation engine computes mathematical support and resistance price ladders, Fibonacci retracements, moving averages, and candlestick patterns.
 
-All user-specific data—such as personal watchlists, portfolios, transaction lots, and cost bases—remains strictly inside the user's local device storage. The system requires no user accounts, runs no tracking telemetry, and maintains no cloud database. Public market ticker calculations are cached at the network edge so multiple users exploring the same stock immediately reuse the computed results.
+All user-specific data—such as personal watchlists, portfolios, transaction lots, and cost bases—remains in local device storage by default. Accounts are not required (optional Google Sign-In supports syncing watchlists and preferences when Cloudflare D1 is configured), and diagnostic logs stay local until a user explicitly consents to share them. Public market ticker calculations are cached at the network edge so multiple users exploring the same stock immediately reuse the computed results.
 
 ---
 
@@ -67,8 +69,8 @@ Market data is retrieved via Yahoo Finance's public chart endpoints. Data may be
 
 ### Prerequisites
 
-- **Node.js**: `v20.x` or later
-- **pnpm**: `v9.x` or later
+- **Node.js**: `v22.x` LTS (or `v20.x+`)
+- **pnpm**: `v10.x` (or `v9.x+`)
 
 ### Installation
 
