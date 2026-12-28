@@ -176,6 +176,20 @@ async function run() {
   });
   assert.equal(staleInfo, null, 'Stale SEC share counts older than 18 months must be rejected');
 
+  // Guard against XBRL share counts mis-scaled in thousands (cap < 1 day dollar volume)
+  const badUnitInfo = await secMarketCap.getSecMarketCap('TEM', 66, {
+    nowMs: secNowMs,
+    skipCache: true,
+    minMarketCap: 500_000_000,
+    fetchImpl: async (url) => {
+      if (url.includes('company_tickers.json')) {
+        return new Response(JSON.stringify({ 0: { cik_str: 1717115, ticker: 'TEM' } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ units: { shares: [{ end: '2026-09-30', val: 180_049, form: '10-Q' }] } }), { status: 200 });
+    },
+  });
+  assert.equal(badUnitInfo, null, 'Mis-scaled XBRL share counts below 1-day dollar volume must be rejected');
+
   const analysisCaches = makeFakeCaches();
   const analysisFn = loadFromRoot(
     'functions/api/stocks/[symbol]/analysis.ts',

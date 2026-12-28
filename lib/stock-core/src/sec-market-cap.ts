@@ -115,7 +115,7 @@ const SHARE_CONCEPTS = [
 export async function getSecMarketCap(
   symbol: string,
   price: number,
-  options?: { fetchImpl?: typeof fetch; nowMs?: number; skipCache?: boolean },
+  options?: { fetchImpl?: typeof fetch; nowMs?: number; skipCache?: boolean; minMarketCap?: number },
 ): Promise<SecMarketCapInfo | null> {
   if (!symbol || !Number.isFinite(price) || price <= 0) return null;
   const normalized = symbol.trim().toUpperCase();
@@ -172,6 +172,10 @@ export async function getSecMarketCap(
   if (!sharesEntry) return null;
   const marketCap = Math.round(price * sharesEntry.val);
   if (!Number.isFinite(marketCap) || marketCap <= 0) return null;
+  // Guard against rare XBRL filings tagged in thousands (e.g., computed cap < 1 day of dollar volume).
+  if (typeof options?.minMarketCap === "number" && marketCap < options.minMarketCap) {
+    return null;
+  }
 
   return {
     marketCap,

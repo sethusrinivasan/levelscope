@@ -63,7 +63,9 @@ export const onRequestGet = async (context: PagesContext) => {
   try {
     const raw = await getOrFetchAnalysis(normalizedSymbol, false);
     const avgVolume30d = computeAvgVolume(raw.candles, 30);
-    const secCap = await getSecMarketCap(normalizedSymbol, raw.marketPrice ?? raw.price).catch(() => null);
+    const activePrice = raw.marketPrice ?? raw.price;
+    const minMarketCap = avgVolume30d !== undefined && activePrice > 0 ? avgVolume30d * activePrice : undefined;
+    const secCap = await getSecMarketCap(normalizedSymbol, activePrice, { minMarketCap }).catch(() => null);
     const data = {
       ...raw,
       ...(avgVolume30d !== undefined ? { avgVolume30d } : {}),

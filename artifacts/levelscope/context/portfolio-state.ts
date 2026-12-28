@@ -102,6 +102,20 @@ export const PRESET_WATCHLISTS: readonly SavedWatchlist[] = [
     description: 'Bill & Melinda Gates Foundation Trust top 10 Q3 2026 SEC Form 13F holdings (~94% of portfolio) plus new Q3 position DLTR.',
     builtIn: true,
   },
+  {
+    name: 'Pelosi',
+    tickers: ['GOOGL', 'AMZN', 'AAPL', 'BE', 'INTC', 'AB'],
+    updatedAt: '2026-12-27',
+    description: 'Notable publicly traded stocks & call-option underlyings from Nancy Pelosi House Clerk PTR filings through 2026 (spouse Paul Pelosi transactions, reported in statutory ranges; prior WBD sale excluded).',
+    builtIn: true,
+  },
+  {
+    name: 'Cathy',
+    tickers: ['TSLA', 'SPCX', 'TEM', 'ANT', 'CRCL', 'TWST', 'COIN', 'SHOP', 'CBRS', 'PLTR', 'TXG', 'CRWV', 'HOOD', 'AMD'],
+    updatedAt: '2026-12-27',
+    description: 'Top 14 public equity holdings in Cathie Wood’s ARK Innovation ETF (ARKK) as of Dec 2026 (private OpenAI stake omitted).',
+    builtIn: true,
+  },
 ];
 
 export const emptyPortfolio = (): PortfolioState => ({ version: 1, watchlist: [], holdings: {} });

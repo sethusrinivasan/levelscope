@@ -40,9 +40,9 @@ const existing = ps.restorePortfolio(existingRaw, null);
 assert.deepEqual([...existing.watchlist], ['PLTR', 'NVDA']);
 assert.equal(existing.holdings.PLTR.shares, 5);
 
-// 3. Built-in presets include S&P 500 Top 10, Buried, Potus, Buffet, Framer, BigBrain, ZeroGravity, and Bill
+// 3. Built-in presets include S&P 500 Top 10, Buried, Potus, Buffet, Framer, BigBrain, ZeroGravity, Bill, Pelosi, and Cathy
 const presetNames = ps.PRESET_WATCHLISTS.map((p) => p.name);
-assert.deepEqual([...presetNames], ['S&P 500 Top 10', 'Buried', 'Potus', 'Buffet', 'Framer', 'BigBrain', 'ZeroGravity', 'Bill']);
+assert.deepEqual([...presetNames], ['S&P 500 Top 10', 'Buried', 'Potus', 'Buffet', 'Framer', 'BigBrain', 'ZeroGravity', 'Bill', 'Pelosi', 'Cathy']);
 const buried = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Buried');
 assert.deepEqual([...buried.tickers], ['MOH', 'LULU', 'SLM', 'BRKR', 'PFE', 'HAL']);
 assert(buried.description && buried.description.includes('13F'));
@@ -67,6 +67,13 @@ assert(zeroGravity.description && zeroGravity.description.includes('Elon Musk'))
 const bill = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Bill');
 assert.deepEqual([...bill.tickers], ['BRK-B', 'CNI', 'CAT', 'WM', 'DE', 'ECL', 'WMT', 'FDX', 'KOF', 'WCN', 'DLTR']);
 assert(bill.description && bill.description.includes('Gates') && bill.description.includes('13F'));
+const pelosi = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Pelosi');
+assert.deepEqual([...pelosi.tickers], ['GOOGL', 'AMZN', 'AAPL', 'BE', 'INTC', 'AB']);
+assert(pelosi.description && pelosi.description.includes('PTR'));
+const cathy = ps.PRESET_WATCHLISTS.find((p) => p.name === 'Cathy');
+assert.equal(cathy.tickers.length, 14);
+assert(cathy.tickers.includes('TSLA') && cathy.tickers.includes('SPCX') && cathy.tickers.includes('ANT') && cathy.tickers.includes('PLTR'));
+assert(cathy.description && cathy.description.includes('ARKK'));
 
 // 4. Custom named watchlists: save, update, restore, corrupt JSON resilience, delete
 let custom = ps.upsertNamedWatchlist([], '  My   Growth ', ['pltr', 'PLTR', 'nvda']);
