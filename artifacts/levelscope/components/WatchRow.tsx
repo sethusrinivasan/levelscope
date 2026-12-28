@@ -13,6 +13,29 @@ import { currentAnalysis } from '@/lib/current-analysis';
 
 type Confirm = null | 'remove' | 'clear';
 
+function fmtCompact(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1e12) return `${(value / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${(value / 1e9).toFixed(abs >= 1e11 ? 0 : 1)}B`;
+  if (abs >= 1e6) return `${(value / 1e6).toFixed(abs >= 1e8 ? 0 : 1)}M`;
+  if (abs >= 1e3) return `${(value / 1e3).toFixed(0)}K`;
+  return String(Math.round(value));
+}
+
+function computeAvgVolume30d(candles?: Array<{ volume?: number }>): number | undefined {
+  if (!Array.isArray(candles) || candles.length === 0) return undefined;
+  const slice = candles.slice(-30);
+  let sum = 0;
+  let count = 0;
+  for (const bar of slice) {
+    if (typeof bar?.volume === 'number' && Number.isFinite(bar.volume) && bar.volume >= 0) {
+      sum += bar.volume;
+      count += 1;
+    }
+  }
+  return count > 0 ? Math.round(sum / count) : undefined;
+}
+
 export function WatchRow({
   symbol,
   index,
@@ -48,6 +71,10 @@ export function WatchRow({
 
   const up = (d?.change ?? 0) >= 0;
   const pos = holding ? positionPL(holding, d) : null;
+  const avgVol = d ? (d.avgVolume30d ?? computeAvgVolume30d(d.candles)) : undefined;
+  const mktCap = d?.marketCap;
+  const capDate = d?.marketCapAsOf;
+  const capPrefix = d?.currency === 'USD' || !d?.currency ? '$' : `${d.currency} `;
 
   const run = async (fn: () => Promise<boolean>) => {
     setBusy(true);
@@ -75,9 +102,6 @@ export function WatchRow({
         accessibilityLabel={`View analysis for ${symbol}`}
         onPress={openAnalysis}
         style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
           backgroundColor: c.card,
           borderRadius: 8,
           borderWidth: 1,
@@ -86,76 +110,109 @@ export function WatchRow({
           paddingVertical: 7,
           opacity: pressed ? 0.75 : 1,
           minHeight: 42,
+          gap: 4,
         })}
       >
-        {/* Ticker & Name */}
-        <View style={{ flex: 1.1, minWidth: 0, marginRight: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontFamily: F.b, fontSize: 14.5, color: c.foreground }}>
-              {symbol}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* Ticker & Name */}
+          <View style={{ flex: 1.1, minWidth: 0, marginRight: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ fontFamily: F.b, fontSize: 14.5, color: c.foreground }}>
+                {symbol}
+              </Text>
+              <Feather name="arrow-up-right" size={11} color={c.mutedForeground} />
+            </View>
+            <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
+              {d?.name ?? (q.isError ? 'Unavailable' : 'Loading...')}
             </Text>
-            <Feather name="arrow-up-right" size={11} color={c.mutedForeground} />
           </View>
-          <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 10.5, color: c.mutedForeground }}>
-            {d?.name ?? (q.isError ? 'Unavailable' : 'Loading...')}
-          </Text>
-        </View>
 
-        {/* Nearest Support & Resistance Levels & Holding Badge */}
-        <View style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
-          {d ? (
-            <>
-              {nearestSup && (
-                <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, backgroundColor: 'rgba(46, 125, 107, 0.14)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(46, 125, 107, 0.40)' }}>
-                  <Text style={{ fontFamily: F.b, fontSize: 9.5, color: c.support, fontVariant: ['tabular-nums'] }}>
-                    S: {fmt(nearestSup.price)}
-                  </Text>
-                </View>
-              )}
-              {nearestRes && (
-                <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, backgroundColor: 'rgba(176, 74, 54, 0.14)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(176, 74, 54, 0.40)' }}>
-                  <Text style={{ fontFamily: F.b, fontSize: 9.5, color: c.resistance, fontVariant: ['tabular-nums'] }}>
-                    R: {fmt(nearestRes.price)}
-                  </Text>
-                </View>
-              )}
-              {pos && pos.ok && (
-                <View testID={`position-${symbol}`} style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, backgroundColor: c.secondary }}>
-                  <Text testID={`position-pl-${symbol}`} style={{ fontFamily: F.s, fontSize: 9.5, color: pos.pl >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
-                    {fmt(holding.shares, holding.shares % 1 ? 1 : 0)}sh {signed(pos.pl)}
-                  </Text>
-                </View>
-              )}
-            </>
-          ) : (
-            <Pulse style={{ width: 80, height: 16 }} />
-          )}
-        </View>
+          {/* Nearest Support & Resistance Levels & Holding Badge */}
+          <View style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
+            {d ? (
+              <>
+                {nearestSup && (
+                  <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, backgroundColor: 'rgba(46, 125, 107, 0.14)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(46, 125, 107, 0.40)' }}>
+                    <Text style={{ fontFamily: F.b, fontSize: 9.5, color: c.support, fontVariant: ['tabular-nums'] }}>
+                      S: {fmt(nearestSup.price)}
+                    </Text>
+                  </View>
+                )}
+                {nearestRes && (
+                  <View style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, backgroundColor: 'rgba(176, 74, 54, 0.14)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(176, 74, 54, 0.40)' }}>
+                    <Text style={{ fontFamily: F.b, fontSize: 9.5, color: c.resistance, fontVariant: ['tabular-nums'] }}>
+                      R: {fmt(nearestRes.price)}
+                    </Text>
+                  </View>
+                )}
+                {pos && pos.ok && (
+                  <View testID={`position-${symbol}`} style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, backgroundColor: c.secondary }}>
+                    <Text testID={`position-pl-${symbol}`} style={{ fontFamily: F.s, fontSize: 9.5, color: pos.pl >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'] }}>
+                      {fmt(holding.shares, holding.shares % 1 ? 1 : 0)}sh {signed(pos.pl)}
+                    </Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              <Pulse style={{ width: 80, height: 16 }} />
+            )}
+          </View>
 
-        {/* Current Price & 1D Change */}
-        <View style={{ flex: 1, alignItems: 'flex-end', minWidth: 70 }}>
-          {d ? (
-            <>
-              <Text style={{ fontFamily: F.b, fontSize: 14, color: c.foreground, fontVariant: ['tabular-nums'] }}>
-                {fmt(d.price)}
-              </Text>
-              <Text style={{ fontFamily: F.s, fontSize: 10.5, color: up ? c.support : c.resistance }}>
-                {up ? '+' : ''}{fmt(d.changePercent)}%
-              </Text>
-              {d.extendedHours && (
-                <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 9.5, color: d.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'], marginTop: 1 }}>
-                  {d.extendedHours.session === 'post' ? 'AH' : 'Pre'} {fmt(d.extendedHours.price)} ({d.extendedHours.change >= 0 ? '+' : ''}{fmt(d.extendedHours.changePercent)}%)
+          {/* Current Price & 1D Change */}
+          <View style={{ flex: 1, alignItems: 'flex-end', minWidth: 70 }}>
+            {d ? (
+              <>
+                <Text style={{ fontFamily: F.b, fontSize: 14, color: c.foreground, fontVariant: ['tabular-nums'] }}>
+                  {fmt(d.price)}
                 </Text>
-              )}
-            </>
-          ) : q.isError ? (
-            <Pressable testID={`retry-${symbol}`} accessibilityLabel={`Retry loading ${symbol}`} onPress={() => q.refetch()} hitSlop={8}>
-              <Feather name="refresh-cw" size={13} color={c.resistance} />
-            </Pressable>
-          ) : (
-            <Pulse style={{ width: 50, height: 20 }} />
-          )}
+                <Text style={{ fontFamily: F.s, fontSize: 10.5, color: up ? c.support : c.resistance }}>
+                  {up ? '+' : ''}{fmt(d.changePercent)}%
+                </Text>
+                {d.extendedHours && (
+                  <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 9.5, color: d.extendedHours.change >= 0 ? c.support : c.resistance, fontVariant: ['tabular-nums'], marginTop: 1 }}>
+                    {d.extendedHours.session === 'post' ? 'AH' : 'Pre'} {fmt(d.extendedHours.price)} ({d.extendedHours.change >= 0 ? '+' : ''}{fmt(d.extendedHours.changePercent)}%)
+                  </Text>
+                )}
+              </>
+            ) : q.isError ? (
+              <Pressable testID={`retry-${symbol}`} accessibilityLabel={`Retry loading ${symbol}`} onPress={() => q.refetch()} hitSlop={8}>
+                <Feather name="refresh-cw" size={13} color={c.resistance} />
+              </Pressable>
+            ) : (
+              <Pulse style={{ width: 50, height: 20 }} />
+            )}
+          </View>
         </View>
+
+        {d && (avgVol !== undefined || mktCap !== undefined) && (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 6,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+              paddingTop: 3,
+            }}
+          >
+            <Text
+              testID={`watch-meta-${symbol}`}
+              numberOfLines={1}
+              style={{ fontFamily: F.m, fontSize: 9.5, color: c.mutedForeground, fontVariant: ['tabular-nums'] }}
+            >
+              Avg Vol {avgVol !== undefined ? fmtCompact(avgVol) : '—'} · Mkt Cap{' '}
+              {mktCap !== undefined ? `${capPrefix}${fmtCompact(mktCap)}` : '—'}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{ fontFamily: F.r, fontSize: 9, color: c.mutedForeground }}
+            >
+              {mktCap !== undefined && capDate ? `vol ${d.asOf} · shares ${capDate}` : `as of ${d.asOf}`}
+            </Text>
+          </View>
+        )}
       </Pressable>
     );
   }

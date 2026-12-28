@@ -141,10 +141,51 @@ async function run() {
   }
 
   // 2b. /api/stocks/[symbol]/analysis — MISS -> edge cache PUT -> HIT, plus 400 on bad ticker
+  const secMarketCap = loadFromRoot('lib/stock-core/src/sec-market-cap.ts');
+  const avgVol = secMarketCap.computeAvgVolume([{ volume: 100 }, { volume: 200 }, { volume: 300 }], 2);
+  assert.equal(avgVol, 250, 'computeAvgVolume must average the last N bars');
+
+  const secNowMs = Date.parse('2026-12-27T00:00:00Z');
+  const secInfo = await secMarketCap.getSecMarketCap('AAPL', 250, {
+    nowMs: secNowMs,
+    skipCache: true,
+    fetchImpl: async (url) => {
+      if (url.includes('company_tickers.json')) {
+        return new Response(JSON.stringify({ 0: { cik_str: 320193, ticker: 'AAPL' }, 1: { cik_str: 1067983, ticker: 'BRK-B' } }), { status: 200 });
+      }
+      if (url.includes('CIK0000320193/dei/')) {
+        return new Response(JSON.stringify({ units: { shares: [{ end: '2026-10-23', val: 14_000_000_000, form: '10-K' }] } }), { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    },
+  });
+  assert.equal(secInfo.marketCap, 3_500_000_000_000);
+  assert.equal(secInfo.marketCapAsOf, '2026-10-23');
+  assert.equal(secInfo.marketCapSource, 'SEC 10-K (2026-10-23)');
+
+  // Stale share counts (>550 days old, e.g. BRK-B legacy Class A) must be ignored
+  const staleInfo = await secMarketCap.getSecMarketCap('BRK-B', 450, {
+    nowMs: secNowMs,
+    skipCache: true,
+    fetchImpl: async (url) => {
+      if (url.includes('company_tickers.json')) {
+        return new Response(JSON.stringify({ 0: { cik_str: 1067983, ticker: 'BRK-B' } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ units: { shares: [{ end: '2015-09-30', val: 1_643_316, form: '10-Q' }] } }), { status: 200 });
+    },
+  });
+  assert.equal(staleInfo, null, 'Stale SEC share counts older than 18 months must be rejected');
+
   const analysisCaches = makeFakeCaches();
   const analysisFn = loadFromRoot(
     'functions/api/stocks/[symbol]/analysis.ts',
-    { '../../../../lib/stock-core': stockService },
+    {
+      '../../../../lib/stock-core': {
+        ...stockService,
+        computeAvgVolume: secMarketCap.computeAvgVolume,
+        getSecMarketCap: async () => secInfo,
+      },
+    },
     { caches: analysisCaches.api },
   );
   const badRes = await analysisFn.onRequestGet({

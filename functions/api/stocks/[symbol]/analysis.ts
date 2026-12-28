@@ -1,4 +1,4 @@
-import { getOrFetchAnalysis } from "../../../../lib/stock-core";
+import { computeAvgVolume, getOrFetchAnalysis, getSecMarketCap } from "../../../../lib/stock-core";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -61,7 +61,20 @@ export const onRequestGet = async (context: PagesContext) => {
   }
 
   try {
-    const data = await getOrFetchAnalysis(normalizedSymbol, false);
+    const raw = await getOrFetchAnalysis(normalizedSymbol, false);
+    const avgVolume30d = computeAvgVolume(raw.candles, 30);
+    const secCap = await getSecMarketCap(normalizedSymbol, raw.marketPrice ?? raw.price).catch(() => null);
+    const data = {
+      ...raw,
+      ...(avgVolume30d !== undefined ? { avgVolume30d } : {}),
+      ...(secCap
+        ? {
+            marketCap: secCap.marketCap,
+            marketCapAsOf: secCap.marketCapAsOf,
+            marketCapSource: secCap.marketCapSource,
+          }
+        : {}),
+    };
     const response = new Response(JSON.stringify(data), {
       status: 200,
       headers: {

@@ -86,6 +86,14 @@ export interface StockAnalysis {
   methodology: string[];
   extendedHours?: ExtendedHoursData;
   extendedSessions?: ExtendedHoursData[];
+  /** Average daily volume over the last 30 completed trading days */
+  avgVolume30d?: number;
+  /** Latest estimated market cap computed from price × SEC EDGAR shares outstanding */
+  marketCap?: number;
+  /** YYYY-MM-DD end date of the SEC share-count disclosure */
+  marketCapAsOf?: string;
+  /** Filing source description for marketCap */
+  marketCapSource?: string;
 }
 
 export interface HealthStatus {
