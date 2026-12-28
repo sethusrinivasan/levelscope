@@ -46,8 +46,11 @@ function decodeJsonSegment<T>(segment: string): T {
   return JSON.parse(text) as T;
 }
 
-async function getGoogleJwks(fetchImpl: typeof fetch = fetch): Promise<GoogleJwk[]> {
-  if (jwksCache && Date.now() < jwksCache.expiresAtMs) {
+async function getGoogleJwks(
+  fetchImpl: typeof fetch = fetch,
+  forceRefresh = false,
+): Promise<GoogleJwk[]> {
+  if (!forceRefresh && jwksCache && Date.now() < jwksCache.expiresAtMs) {
     return jwksCache.keys;
   }
   const res = await fetchImpl(GOOGLE_JWKS_URL, {
@@ -127,8 +130,13 @@ export async function verifyGoogleIdToken(
     throw new Error("Google account email must be verified.");
   }
 
-  const keys = options?.keysOverride ?? (await getGoogleJwks(options?.fetchImpl));
-  const jwk = keys.find((k) => k.kid === header.kid && k.kty === "RSA" && k.n && k.e);
+  let keys = options?.keysOverride ?? (await getGoogleJwks(options?.fetchImpl));
+  let jwk = keys.find((k) => k.kid === header.kid && k.kty === "RSA" && k.n && k.e);
+  // If Google rotated signing keys while our JWKS cache was warm, force-refresh once.
+  if (!jwk && !options?.keysOverride) {
+    keys = await getGoogleJwks(options?.fetchImpl, true);
+    jwk = keys.find((k) => k.kid === header.kid && k.kty === "RSA" && k.n && k.e);
+  }
   if (!jwk) {
     throw new Error("Signing key not found.");
   }

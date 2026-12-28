@@ -211,19 +211,44 @@ function testDebugPanelAndMenuWiring() {
       createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
     },
     useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
+    useEffect: () => {},
   };
   let debugOn = false;
   let report = null;
+  let clearedReportCount = 0;
+  let clearedFlightCount = 0;
+  const sampleEvents = [
+    { seq: 1, ts: '2026-12-27T16:40:00.000Z', kind: 'interaction', name: 'debug_mode_toggled', detail: { enabled: true } },
+    { seq: 2, ts: '2026-12-27T16:40:05.000Z', kind: 'interaction', name: 'google_auth_signin_tap', detail: { configured: false, platform: 'web' } },
+  ];
   const { DebugRefreshPanel } = load('components/DebugRefreshPanel.tsx', {
     react,
-    'react-native': { StyleSheet: { hairlineWidth: 1 }, Text: 'text', View: 'view' },
+    'react-native': {
+      Pressable: 'pressable',
+      StyleSheet: { hairlineWidth: 1, create: (s) => s },
+      Text: 'text',
+      View: 'view',
+    },
     '@expo/vector-icons': { Feather: 'icon' },
     '@tanstack/react-query': { useQueryClient: () => ({ getQueryData: () => undefined }) },
     '@workspace/api-client-react': { getGetStockAnalysisQueryKey: (s) => [`/api/stocks/${s}/analysis`] },
     '@/hooks/useColors': { useColors: () => ({}) },
     '@/context/AppContext': { useApp: () => ({ symbol: 'PLTR', watchlist: ['PLTR', 'NVDA'], holdings: {} }) },
-    '@/context/RefreshContext': { useRefresh: () => ({ debugMode: debugOn, lastRefreshReport: report }) },
-    '@/components/ui': { Card: 'card', Eyebrow: 'eyebrow', F: {} },
+    '@/context/RefreshContext': {
+      useRefresh: () => ({
+        debugMode: debugOn,
+        lastRefreshReport: report,
+        clearLastRefreshReport: () => { clearedReportCount += 1; },
+      }),
+    },
+    '@/components/ui': { Card: 'card', Eyebrow: 'eyebrow', F: {}, tap: () => {} },
+    '@/lib/flight-recorder': {
+      flightRecorder: {
+        getEvents: () => sampleEvents,
+        subscribe: () => () => {},
+        clear: async () => { clearedFlightCount += 1; },
+      },
+    },
   });
 
   assert.equal(DebugRefreshPanel(), null, 'Debug panel must stay hidden when Debug is OFF');
@@ -265,10 +290,19 @@ function testDebugPanelAndMenuWiring() {
     ],
   };
 
-  const debugText = JSON.stringify(DebugRefreshPanel());
+  const debugTree = DebugRefreshPanel();
+  const debugText = JSON.stringify(debugTree);
   assert(debugText.includes('PLTR, NVDA'), 'Debug panel must display exact set of tickers refreshed');
   assert(debugText.includes('2026-12-02 21:00:00 UTC'), 'Debug panel must show previous retrieved timestamp');
   assert(debugText.includes('2026-12-03 21:00:00 UTC'), 'Debug panel must show new retrieved timestamp');
+  assert(debugText.includes('google_auth_signin_tap'), 'Debug panel must surface live flight-recorder auth events');
+  assert(debugText.includes('debug_mode_toggled'), 'Debug panel must surface debug toggle log event');
+
+  const clearBtn = flatten(debugTree).find((n) => n.props?.testID === 'debug-clear-logs-btn');
+  assert(clearBtn, 'Debug panel must provide a Clear logs button');
+  clearBtn.props.onPress();
+  assert.equal(clearedReportCount, 1, 'Clear logs button must clear lastRefreshReport');
+  assert.equal(clearedFlightCount, 1, 'Clear logs button must clear flightRecorder events');
 
   // Verify layout/screen/menu wiring
   const layoutSrc = fs.readFileSync(path.join(__dirname, '../app/_layout.tsx'), 'utf8');

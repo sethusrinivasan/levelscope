@@ -2,9 +2,10 @@ import React, { createContext, useCallback, useContext, useMemo, useRef, useStat
 import { Platform } from 'react-native';
 import { useApp } from '@/context/AppContext';
 import { useRefresh } from '@/context/RefreshContext';
+import { flightRecorder } from '@/lib/flight-recorder';
 
 const GOOGLE_CLIENT_ID =
-  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_GOOGLE_CLIENT_ID) || '';
+  ((typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_GOOGLE_CLIENT_ID) || '').trim();
 
 function resolveProfileApiUrl(): string {
   const explicit =
@@ -32,6 +33,15 @@ interface GoogleAccountsApi {
         callback: (response: GoogleIdentityToken) => void;
         auto_select?: boolean;
       }) => void;
+      renderButton?: (
+        parent: HTMLElement,
+        options: {
+          theme?: 'outline' | 'filled_blue' | 'filled_black';
+          size?: 'large' | 'medium' | 'small';
+          text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+          shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+        },
+      ) => void;
       prompt: (cb?: (notification: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void) => void;
       disableAutoSelect?: () => void;
     };
@@ -80,11 +90,13 @@ function loadGoogleGsiScript(): Promise<void> {
 
 type GoogleAuthCtx = {
   configured: boolean;
+  clientId: string;
   signedIn: boolean;
   accountLabel: string | null;
   busy: boolean;
   status: { ok: boolean; text: string } | null;
   signIn: () => Promise<void>;
+  mountWebButton: (container: HTMLElement) => Promise<void>;
   signOut: () => void;
   saveToCloud: () => Promise<void>;
   restoreFromCloud: () => Promise<void>;
@@ -116,15 +128,74 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       expRef.current = 0;
       setSignedIn(false);
       setAccountLabel(null);
+      flightRecorder.record('lifecycle', 'google_auth_session_expired', { platform: Platform.OS });
       setStatus({ ok: false, text: 'Google session expired. Sign in again to sync.' });
       return null;
     }
     return tokenRef.current;
   }, []);
 
+  const handleCredential = useCallback((response: GoogleIdentityToken) => {
+    const token = response.credential;
+    if (!token) {
+      flightRecorder.record('error', 'google_auth_signin_error', { reason: 'missing_credential' });
+      setStatus({ ok: false, text: 'Google did not return an ID token.' });
+      setBusy(false);
+      return;
+    }
+    const hint = decodeJwtPayloadHint(token);
+    tokenRef.current = token;
+    expRef.current = hint?.exp ?? 0;
+    setAccountLabel(hint?.label ?? 'Google account');
+    setSignedIn(true);
+    // Do not log email, display name, or ID token.
+    flightRecorder.record('lifecycle', 'google_auth_signin_success', { hasExp: Boolean(hint?.exp), platform: Platform.OS });
+    setStatus({ ok: true, text: 'Signed in. Tap Save or Restore to sync tickers & preferences.' });
+    setBusy(false);
+  }, []);
+
+  const mountWebButton = useCallback(async (container: HTMLElement) => {
+    if (!configured || Platform.OS !== 'web') return;
+    try {
+      await loadGoogleGsiScript();
+      const win = window as unknown as { google?: GoogleAccountsApi };
+      const gsi = win.google?.accounts?.id;
+      if (!gsi?.renderButton || !container.isConnected) {
+        flightRecorder.record('lifecycle', 'google_auth_button_skipped', {
+          hasRenderButton: Boolean(gsi?.renderButton),
+          connected: Boolean(container.isConnected),
+        });
+        return;
+      }
+      gsi.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        auto_select: false,
+        callback: handleCredential,
+      });
+      container.innerHTML = '';
+      // Official Google-rendered button avoids One Tap suppression/cooldowns.
+      gsi.renderButton(container, {
+        theme: 'outline',
+        size: 'medium',
+        text: 'signin_with',
+        shape: 'pill',
+      });
+      flightRecorder.record('lifecycle', 'google_auth_button_rendered', { platform: 'web' });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google Sign-In could not load.';
+      flightRecorder.record('error', 'google_auth_gsi_load_error', { message: msg });
+      setStatus({ ok: false, text: msg });
+    }
+  }, [configured, handleCredential]);
+
   const signIn = useCallback(async () => {
     setStatus(null);
+    flightRecorder.record('interaction', 'google_auth_signin_tap', {
+      configured,
+      platform: Platform.OS,
+    });
     if (!configured) {
+      flightRecorder.record('lifecycle', 'google_auth_unconfigured', { platform: Platform.OS });
       setStatus({
         ok: true,
         text: 'Optional Google cloud sync is not configured on this deployment yet. All tickers and preferences stay safely saved on this device.',
@@ -132,6 +203,7 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       return;
     }
     if (Platform.OS !== 'web') {
+      flightRecorder.record('lifecycle', 'google_auth_native_unavailable', { platform: Platform.OS });
       setStatus({
         ok: true,
         text: 'Google Sign-In is currently enabled on web. Android native builds continue using local device storage.',
@@ -149,37 +221,28 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       gsi.initialize({
         client_id: GOOGLE_CLIENT_ID,
         auto_select: false,
-        callback: (response) => {
-          const token = response.credential;
-          if (!token) {
-            setStatus({ ok: false, text: 'Google did not return an ID token.' });
-            setBusy(false);
-            return;
-          }
-          const hint = decodeJwtPayloadHint(token);
-          tokenRef.current = token;
-          expRef.current = hint?.exp ?? 0;
-          setAccountLabel(hint?.label ?? 'Google account');
-          setSignedIn(true);
-          setStatus({ ok: true, text: 'Signed in. Tap Save or Restore to sync tickers & preferences.' });
-          setBusy(false);
-        },
+        callback: handleCredential,
       });
 
       gsi.prompt((notification) => {
-        if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+        const notDisplayed = Boolean(notification.isNotDisplayed?.());
+        const skipped = Boolean(notification.isSkippedMoment?.());
+        flightRecorder.record('lifecycle', 'google_auth_prompt_result', { notDisplayed, skipped });
+        if (notDisplayed || skipped) {
           setStatus({
             ok: false,
-            text: 'Google Sign-In prompt was blocked or dismissed. Allow popups/cookies for accounts.google.com and retry.',
+            text: 'Google One Tap was suppressed by your browser. Use the official Google Sign-In button shown above.',
           });
           setBusy(false);
         }
       });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : 'Google Sign-In failed.' });
+      const msg = err instanceof Error ? err.message : 'Google Sign-In failed.';
+      flightRecorder.record('error', 'google_auth_signin_error', { message: msg });
+      setStatus({ ok: false, text: msg });
       setBusy(false);
     }
-  }, [configured]);
+  }, [configured, handleCredential]);
 
   const signOut = useCallback(() => {
     tokenRef.current = null;
@@ -190,6 +253,7 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       const win = window as unknown as { google?: GoogleAccountsApi };
       win.google?.accounts?.id?.disableAutoSelect?.();
     }
+    flightRecorder.record('interaction', 'google_auth_signout', { platform: Platform.OS });
     setStatus({ ok: true, text: 'Signed out. Local tickers and preferences remain on this device.' });
   }, []);
 
@@ -212,9 +276,12 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || `Save failed (HTTP ${res.status}).`);
+      flightRecorder.record('api', 'google_auth_sync_save', { ok: true, status: res.status, tickerCount: watchlist.length });
       setStatus({ ok: true, text: `Saved ${watchlist.length} ticker(s) & preferences to Cloudflare.` });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : 'Could not save profile.' });
+      const msg = err instanceof Error ? err.message : 'Could not save profile.';
+      flightRecorder.record('error', 'google_auth_sync_save', { ok: false, message: msg });
+      setStatus({ ok: false, text: msg });
     } finally {
       setBusy(false);
     }
@@ -237,6 +304,7 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       };
       if (!res.ok) throw new Error(json.error || `Restore failed (HTTP ${res.status}).`);
       if (!json.exists || !json.profile) {
+        flightRecorder.record('api', 'google_auth_sync_restore', { ok: true, status: res.status, exists: false });
         setStatus({ ok: true, text: 'No cloud profile saved yet. Tap Save to store your current tickers.' });
         return;
       }
@@ -253,9 +321,12 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       if (typeof json.profile.preferences?.debugMode === 'boolean') {
         setDebugMode(json.profile.preferences.debugMode);
       }
+      flightRecorder.record('api', 'google_auth_sync_restore', { ok: true, status: res.status, exists: true, added });
       setStatus({ ok: true, text: `Restored preferences & merged ${added} new ticker(s) from Cloudflare.` });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : 'Could not restore profile.' });
+      const msg = err instanceof Error ? err.message : 'Could not restore profile.';
+      flightRecorder.record('error', 'google_auth_sync_restore', { ok: false, message: msg });
+      setStatus({ ok: false, text: msg });
     } finally {
       setBusy(false);
     }
@@ -273,9 +344,12 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || `Delete failed (HTTP ${res.status}).`);
+      flightRecorder.record('api', 'google_auth_sync_delete', { ok: true, status: res.status });
       setStatus({ ok: true, text: 'Cloud profile deleted permanently. Local data is unchanged.' });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : 'Could not delete cloud profile.' });
+      const msg = err instanceof Error ? err.message : 'Could not delete cloud profile.';
+      flightRecorder.record('error', 'google_auth_sync_delete', { ok: false, message: msg });
+      setStatus({ ok: false, text: msg });
     } finally {
       setBusy(false);
     }
@@ -286,18 +360,20 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
   const value = useMemo<GoogleAuthCtx>(
     () => ({
       configured,
+      clientId: GOOGLE_CLIENT_ID,
       signedIn,
       accountLabel,
       busy,
       status,
       signIn,
+      mountWebButton,
       signOut,
       saveToCloud,
       restoreFromCloud,
       deleteCloudCopy,
       clearStatus,
     }),
-    [configured, signedIn, accountLabel, busy, status, signIn, signOut, saveToCloud, restoreFromCloud, deleteCloudCopy, clearStatus],
+    [configured, signedIn, accountLabel, busy, status, signIn, mountWebButton, signOut, saveToCloud, restoreFromCloud, deleteCloudCopy, clearStatus],
   );
 
   return <GoogleAuthContext.Provider value={value}>{children}</GoogleAuthContext.Provider>;

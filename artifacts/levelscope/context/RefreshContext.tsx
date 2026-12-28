@@ -8,6 +8,7 @@ import {
   type RefreshDebugReport,
   type RefreshTickerDebugEntry,
 } from '@/lib/refresh-analysis';
+import { flightRecorder } from '@/lib/flight-recorder';
 
 const PREFS_KEY = 'levelscope.prefs.v1';
 
@@ -40,6 +41,7 @@ type RefreshCtx = {
   refreshProgress: { done: number; total: number } | null;
   refreshError: string | null;
   lastRefreshReport: RefreshDebugReport | null;
+  clearLastRefreshReport: () => void;
   refreshAllTickers: (options?: { symbols?: string[]; source?: string }) => Promise<RefreshDebugReport | null>;
 };
 
@@ -90,7 +92,12 @@ export function RefreshProvider({ children }: { children: React.ReactNode }) {
 
   const setDebugMode = useCallback((enabled: boolean) => {
     updatePrefs({ debugMode: enabled });
+    flightRecorder.record('interaction', 'debug_mode_toggled', { enabled });
   }, [updatePrefs]);
+
+  const clearLastRefreshReport = useCallback(() => {
+    setLastRefreshReport(null);
+  }, []);
 
   const refreshAllTickers = useCallback(
     async (options?: { symbols?: string[]; source?: string }): Promise<RefreshDebugReport | null> => {
@@ -196,6 +203,11 @@ export function RefreshProvider({ children }: { children: React.ReactNode }) {
         entries,
       };
       setLastRefreshReport(report);
+      flightRecorder.record('api', 'refresh_all_complete', {
+        tickers: targets.length,
+        ok: entries.length - failedEntries.length,
+        errors: failedEntries.length,
+      });
       setRefreshingAll(false);
       refreshingRef.current = false;
       return report;
@@ -213,6 +225,7 @@ export function RefreshProvider({ children }: { children: React.ReactNode }) {
       refreshProgress,
       refreshError,
       lastRefreshReport,
+      clearLastRefreshReport,
       refreshAllTickers,
     }),
     [
@@ -224,6 +237,7 @@ export function RefreshProvider({ children }: { children: React.ReactNode }) {
       refreshProgress,
       refreshError,
       lastRefreshReport,
+      clearLastRefreshReport,
       refreshAllTickers,
     ],
   );

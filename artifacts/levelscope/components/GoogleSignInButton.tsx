@@ -1,5 +1,5 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useGoogleAuth } from '@/context/GoogleAuthContext';
@@ -8,17 +8,26 @@ import { F, tap } from '@/components/ui';
 export function GoogleSignInButton() {
   const c = useColors();
   const {
+    configured,
     signedIn,
     accountLabel,
     busy,
     status,
     signIn,
+    mountWebButton,
     signOut,
     saveToCloud,
     restoreFromCloud,
     deleteCloudCopy,
     clearStatus,
   } = useGoogleAuth();
+  const webBtnRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && configured && !signedIn && webBtnRef.current) {
+      void mountWebButton(webBtnRef.current);
+    }
+  }, [configured, signedIn, mountWebButton]);
 
   return (
     <View style={{ gap: 6 }}>
@@ -41,35 +50,39 @@ export function GoogleSignInButton() {
                 Sync saved tickers & preferences via Cloudflare
               </Text>
             </View>
-            <Pressable
-              testID="google-sign-in-btn"
-              accessibilityRole="button"
-              accessibilityLabel="Sign in with Google to optionally sync watchlist and preferences"
-              disabled={busy}
-              onPress={() => {
-                tap();
-                void signIn();
-              }}
-              style={({ pressed }) => [
-                styles.googleBtn,
-                {
-                  borderColor: c.border,
-                  backgroundColor: c.secondary,
-                  opacity: pressed || busy ? 0.72 : 1,
-                },
-              ]}
-            >
-              {busy ? (
-                <ActivityIndicator size="small" color={c.primary} />
-              ) : (
-                <View style={[styles.gBadge, { backgroundColor: c.card, borderColor: c.border }]}>
-                  <Text style={{ fontFamily: F.b, fontSize: 11, color: c.primary }}>G</Text>
-                </View>
-              )}
-              <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>
-                Sign in with Google
-              </Text>
-            </Pressable>
+            {Platform.OS === 'web' && configured ? (
+              <div ref={webBtnRef} data-testid="google-sign-in-btn" />
+            ) : (
+              <Pressable
+                testID="google-sign-in-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Sign in with Google to optionally sync watchlist and preferences"
+                disabled={busy}
+                onPress={() => {
+                  tap();
+                  void signIn();
+                }}
+                style={({ pressed }) => [
+                  styles.googleBtn,
+                  {
+                    borderColor: c.border,
+                    backgroundColor: c.secondary,
+                    opacity: pressed || busy ? 0.72 : 1,
+                  },
+                ]}
+              >
+                {busy ? (
+                  <ActivityIndicator size="small" color={c.primary} />
+                ) : (
+                  <View style={[styles.gBadge, { backgroundColor: c.card, borderColor: c.border }]}>
+                    <Text style={{ fontFamily: F.b, fontSize: 11, color: c.primary }}>G</Text>
+                  </View>
+                )}
+                <Text style={{ fontFamily: F.s, fontSize: 12, color: c.foreground }}>
+                  Sign in with Google
+                </Text>
+              </Pressable>
+            )}
           </>
         ) : (
           <View style={{ flex: 1, gap: 8 }}>

@@ -49,7 +49,7 @@ export const onRequestOptions = async () =>
 async function authenticate(
   context: PagesContext,
 ): Promise<{ userId: string; db: D1DatabaseBinding } | Response> {
-  const clientId = context.env?.GOOGLE_CLIENT_ID;
+  const clientId = context.env?.GOOGLE_CLIENT_ID?.trim();
   const db = context.env?.USER_PROFILES_DB;
   if (!clientId || !db) {
     return json(

@@ -9,6 +9,7 @@ import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
 import { Card, Disclaimer, ErrorPanel, Eyebrow, F, Pulse, fmt, tap } from '@/components/ui';
 import { DataFreshness } from '@/components/DataFreshness';
+import { BacktestDiagram, LessonVisual, WorkedLadderChart } from '@/components/LearnVisuals';
 import { WEIGHT_DEFINITION, displayMethodology } from '@/lib/analysis-wording';
 
 const LESSONS: { n: string; t: string; body: string; f?: string }[] = [
@@ -169,6 +170,7 @@ export default function LearnScreen() {
             <Text style={{ flex: 1, fontFamily: F.b, fontSize: 17, color: c.foreground }}>{l.t}</Text>
           </View>
           <Text style={{ fontFamily: F.r, fontSize: 14, lineHeight: 21, color: c.secondaryForeground }}>{l.body}</Text>
+          <LessonVisual lesson={l.n} />
           {l.f && (
             <View style={{ backgroundColor: c.ink, borderRadius: 10, padding: 12 }}>
               <Text style={{ fontFamily: MONO_FONT, fontSize: 12.5, lineHeight: 20, color: c.primaryForeground }}>{l.f}</Text>
@@ -212,6 +214,7 @@ export default function LearnScreen() {
               <Text style={{ fontFamily: F.r, fontSize: 12.5, lineHeight: 18, color: c.mutedForeground }}>
                 Only 5 resistance zones existed above price, so the UI shows the actual 5 rather than fabricating 10.
               </Text>
+              <WorkedLadderChart />
               {WORKED_LADDER.map((row) => (
                 <View
                   key={row.side}
@@ -255,6 +258,7 @@ export default function LearnScreen() {
           <View style={{ gap: 12 }}>
             <View style={{ gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 10 }}>
               <Text style={{ fontFamily: F.b, fontSize: 14, color: c.foreground }}>Level-by-level forward outcomes</Text>
+              <BacktestDiagram />
               {BACKTEST_OUTCOMES.map((item) => (
                 <View key={item.zone} style={{ backgroundColor: c.secondary, borderRadius: 8, padding: 9, gap: 2 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>

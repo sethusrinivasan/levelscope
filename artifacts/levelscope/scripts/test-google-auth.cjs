@@ -113,6 +113,44 @@ async function run() {
   const tamperedPayload = toBase64Url(Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: clientId, sub: 'google-sub-eve', exp: nowSec + 3600, email_verified: true })));
   await assert.rejects(() => googleAuth.verifyGoogleIdToken(`${h}.${tamperedPayload}.${s}`, clientId, { nowSec, keysOverride: [publicJwk] }), /signature/i);
 
+  // JWKS key rotation: cache warm with old kid, miss triggers one force-refresh and succeeds
+  const kp2 = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const rotatedJwk = { ...(await crypto.subtle.exportKey('jwk', kp2.publicKey)), kid: 'test-kid-2', use: 'sig', alg: 'RS256' };
+  const rotatedToken = await signJwt(
+    kp2.privateKey,
+    { alg: 'RSASSA-PKCS1-v1_5', kid: 'test-kid-2', typ: 'JWT' },
+    { iss: 'https://accounts.google.com', aud: clientId, sub: 'google-sub-rotated', exp: nowSec + 3600, email_verified: true },
+  );
+  let jwksFetches = 0;
+  const mockJwksFetch = async () => {
+    jwksFetches += 1;
+    const keys = jwksFetches === 1 ? [publicJwk] : [publicJwk, rotatedJwk];
+    return new Response(JSON.stringify({ keys }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' },
+    });
+  };
+  // Note: RS256 alg header is required by verifyGoogleIdToken
+  const rotatedRs256Token = await signJwt(
+    kp2.privateKey,
+    { alg: 'RS256', kid: 'test-kid-2', typ: 'JWT' },
+    { iss: 'https://accounts.google.com', aud: clientId, sub: 'google-sub-rotated', exp: nowSec + 3600, email_verified: true },
+  );
+  const firstVerified = await googleAuth.verifyGoogleIdToken(validToken, clientId, { nowSec, fetchImpl: mockJwksFetch });
+  assert.equal(firstVerified.sub, 'google-sub-alice');
+  assert.equal(jwksFetches, 1, 'First call should populate JWKS cache');
+  const rotatedVerified = await googleAuth.verifyGoogleIdToken(rotatedRs256Token, clientId, { nowSec, fetchImpl: mockJwksFetch });
+  assert.equal(rotatedVerified.sub, 'google-sub-rotated');
+  assert.equal(jwksFetches, 2, 'Missing kid must force-refresh cached JWKS once');
+  await assert.rejects(
+    () => googleAuth.verifyGoogleIdToken(rotatedToken, clientId, { nowSec, fetchImpl: mockJwksFetch }),
+    /algorithm|RS256/i,
+  );
+
   // Profile validation
   const clean = googleAuth.validateProfilePayload({ watchlist: ['aapl', 'AAPL', 'brk.b'], preferences: { showPosition: true, debugMode: 'ignored' } });
   assert.deepEqual([...clean.watchlist], ['AAPL', 'BRK.B']);
@@ -128,9 +166,22 @@ async function run() {
     },
   });
 
-  // Fail closed (503) when unconfigured
+  // Fail closed (503) when unconfigured or whitespace-only client ID
   const uncfg = await profileFn.onRequestGet({ request: new Request('https://levelscope.pages.dev/api/profile') });
   assert.equal(uncfg.status, 503);
+  const wsCfg = await profileFn.onRequestGet({
+    env: { GOOGLE_CLIENT_ID: '   ', USER_PROFILES_DB: db },
+    request: new Request('https://levelscope.pages.dev/api/profile'),
+  });
+  assert.equal(wsCfg.status, 503);
+
+  // Leading/trailing whitespace in GOOGLE_CLIENT_ID must be trimmed before verifying audience
+  const trimmedEnv = { GOOGLE_CLIENT_ID: `  ${clientId}\n`, USER_PROFILES_DB: db };
+  const trimmedGet = await profileFn.onRequestGet({
+    env: trimmedEnv,
+    request: new Request('https://levelscope.pages.dev/api/profile', { headers: { Authorization: `Bearer ${validToken}` } }),
+  });
+  assert.equal(trimmedGet.status, 200);
 
   const env = { GOOGLE_CLIENT_ID: clientId, USER_PROFILES_DB: db };
   // Missing auth => 401
@@ -189,10 +240,24 @@ async function run() {
   const authCtxSrc = fs.readFileSync(path.resolve(__dirname, '../context/GoogleAuthContext.tsx'), 'utf8');
   const authCtxCode = authCtxSrc.replace(/\/\/.*$/gm, '');
   assert(!authCtxCode.includes('AsyncStorage') && !authCtxCode.includes('localStorage'), 'Google ID tokens must stay strictly in memory, never persisted');
+  assert(authCtxCode.includes('renderButton'), 'Web Sign-In must use official Google renderButton to avoid One Tap cooldowns');
+  assert(authCtxCode.includes('.trim()'), 'Google client ID must be trimmed so whitespace cannot break auth');
+  assert(authCtxCode.includes('flightRecorder.record'), 'GoogleAuthContext must record redacted debug/flight-recorder events');
+  assert(authCtxCode.includes('google_auth_signin_tap') && authCtxCode.includes('google_auth_signin_success'), 'GoogleAuthContext must trace sign-in tap and result');
+  assert(!/flightRecorder\.record\([^)]*(email|hint\?\.label|tokenRef|\btoken\b)/i.test(authCtxCode), 'GoogleAuthContext must never log emails, labels, or ID tokens to flightRecorder');
+  const learnSrc = fs.readFileSync(path.resolve(__dirname, '../app/(tabs)/learn.tsx'), 'utf8');
+  assert(learnSrc.includes('<LessonVisual lesson={l.n} />'), 'Learn tab must render a visual diagram for every lesson');
+  assert(learnSrc.includes('<WorkedLadderChart />') && learnSrc.includes('<BacktestDiagram />'), 'Learn tab must render worked ladder and backtest overlay charts');
+  const learnVisualsSrc = fs.readFileSync(path.resolve(__dirname, '../components/LearnVisuals.tsx'), 'utf8');
+  for (const id of ["case '01':", "case '02':", "case '03':", "case '04':", "case '05':", "case '06':", "case '07':", "case '08':"]) {
+    assert(learnVisualsSrc.includes(id), `LearnVisuals missing diagram for lesson ${id}`);
+  }
+  assert(!/onPress|onPressIn|onResponder/.test(learnVisualsSrc), 'LearnVisuals SVGs must stay handler-free across web/iOS/Android');
   const headersSrc = fs.readFileSync(path.resolve(__dirname, '../public/_headers'), 'utf8');
   assert(headersSrc.includes('https://accounts.google.com/gsi/client'), 'CSP must allow Google Identity Services script');
+  assert(headersSrc.includes('frame-src https://accounts.google.com'), 'CSP must allow Google Sign-In button iframe');
 
-  console.log('PASS: Google ID token RS256 verification (valid, bad aud, expired, unverified, tampered), /api/profile D1 CRUD + row isolation + 503 fail-closed, first-page Sign-In button wiring, in-memory token invariant, and CSP.');
+  console.log('PASS: Google ID token RS256 verification (valid, bad aud, expired, unverified, tampered, JWKS key-rotation refresh), /api/profile D1 CRUD + row isolation + trim + 503 fail-closed, first-page Sign-In button wiring, renderButton, redacted flight-recorder auth logging, in-memory token invariant, Learn visuals (01-08 + worked + backtest), and CSP.');
 }
 
 run().catch((err) => {
