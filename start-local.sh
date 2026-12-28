@@ -45,7 +45,6 @@ Options:
   --port <port>     Port to listen on (default: $PORT or 8788)
   --host <ip>       Host/IP to bind (default: $HOST or 127.0.0.1)
   --skip-build      Skip `pnpm run build:web` and serve existing dist/
-  --multi-port      Run scripts/dev-server.mjs (port 8788 + proxies 8081/5000/3000)
   --node            Force Node local server instead of wrangler pages dev
   -h, --help        Show this help message
 EOF
@@ -54,7 +53,6 @@ EOF
 PORT="${PORT:-8788}"
 HOST="${HOST:-127.0.0.1}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
-MULTI_PORT=0
 FORCE_NODE=0
 
 while [[ $# -gt 0 ]]; do
@@ -69,10 +67,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-build)
       SKIP_BUILD=1
-      shift
-      ;;
-    --multi-port)
-      MULTI_PORT=1
       shift
       ;;
     --node)
@@ -129,11 +123,6 @@ supports_wrangler_workerd() {
   fi
   return 1
 }
-
-if [[ "$MULTI_PORT" == "1" ]]; then
-  echo "Starting multi-port local server via scripts/dev-server.mjs..."
-  exec node "$REPO_ROOT/scripts/dev-server.mjs"
-fi
 
 if [[ "$FORCE_NODE" == "1" ]] || ! supports_wrangler_workerd; then
   if [[ "$FORCE_NODE" != "1" ]]; then

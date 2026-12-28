@@ -91,8 +91,7 @@ pnpm run typecheck
 
 ```bash
 # Build web bundle and launch the local server
-pnpm run build:web
-node scripts/dev-server.mjs
+./start-local.sh
 ```
 
 Open [http://localhost:8788](http://localhost:8788) in your browser.
